@@ -1,4 +1,6 @@
 """A parent is whoever knows a parent's password, and stays one by the cookie."""
+from datetime import datetime, timedelta, timezone
+
 import pytest
 
 import add_parent
@@ -168,7 +170,29 @@ def test_a_login_is_a_line_in_the_journal_and_a_wrong_one_a_warning(client, anna
         })
     assert synced.status_code == 200
     lines = [(record.levelname, record.getMessage()) for record in caplog.records if record.name == "app"]
-    assert lines == [("INFO", "parent 1 logged in"), ("WARNING", "failed login as 'anna'")]
+    assert lines == [("INFO", "parent 1 logged in"), ("WARNING", "failed login of parent 1")]
+
+
+def test_the_login_as_typed_is_not_logged(client, anna, caplog):
+    """Some people type the password into the login box."""
+    client.post("/login", data={"login": "correct horse", "password": ""})
+    assert "failed login, no such login" in caplog.text
+    assert "correct horse" not in caplog.text
+
+
+def test_a_session_ends_after_its_days_and_its_row_goes_with_the_next_login(client, anna):
+    def made_days_ago(days):
+        made = datetime.now(timezone.utc) - timedelta(days=days)
+        with db.connect() as connection:
+            connection.execute("UPDATE sessions SET created_at = ?", (made.isoformat(timespec="seconds"),))
+
+    client.post("/login", data={"login": "anna", "password": "correct horse"})
+    made_days_ago(auth.SESSION_DAYS - 1)
+    assert client.get("/parent", follow_redirects=False).status_code == 200
+    made_days_ago(auth.SESSION_DAYS + 1)
+    assert client.get("/parent", follow_redirects=False).headers["location"].startswith("/login")
+    client.post("/login", data={"login": "anna", "password": "correct horse"})
+    assert db.connect().execute("SELECT count(*) FROM sessions").fetchone()[0] == 1
 
 
 def test_a_password_longer_than_bcrypt_hashes_is_a_wrong_one(client):

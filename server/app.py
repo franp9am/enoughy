@@ -173,7 +173,7 @@ class SyncResponse(BaseModel):
 
 db.create_schema()
 
-app = FastAPI()
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 
@@ -324,19 +324,19 @@ def extra_time_codes() -> FileResponse:
     return FileResponse(EXTRA_TIME_PAGE)
 
 
-@app.get("/sitemap.xml", include_in_schema=False)
+@app.get("/sitemap.xml")
 def sitemap() -> Response:
     """The public pages, for search engines."""
     return Response(SITEMAP, media_type="application/xml")
 
 
-@app.get("/robots.txt", include_in_schema=False)
+@app.get("/robots.txt")
 def robots() -> Response:
     """What crawlers may fetch, and where the sitemap is."""
     return Response(ROBOTS, media_type="text/plain")
 
 
-@app.get("/favicon.ico", include_in_schema=False)
+@app.get("/favicon.ico")
 def favicon() -> FileResponse:
     """The icon, for the browsers and crawlers that ask at the root whatever the page says."""
     return FileResponse(Path(__file__).parent / "static" / "favicon.ico")
@@ -438,10 +438,15 @@ def login_form(request: Request) -> HTMLResponse:
 
 
 def parent_logging_in(login: str, password: str) -> Parent | None:
-    """With a connection of its own, since it runs in a thread."""
+    """With a connection of its own, since it runs in a thread. A failure is
+    logged without the login as typed: people sometimes type the password there."""
     connection = db.connect()
     try:
-        return parent_from_credentials(connection, login, password)
+        parent = parent_from_credentials(connection, login, password)
+        if parent is None:
+            row = connection.execute("SELECT id FROM parents WHERE login = ?", (login,)).fetchone()
+            log.warning(f"failed login of parent {row['id']}" if row else "failed login, no such login")
+        return parent
     finally:
         connection.close()
 
@@ -452,7 +457,6 @@ async def login(request: Request) -> Response:
     # in a thread: bcrypt takes ~100 ms, and the devices' syncs must not wait for it
     parent = await asyncio.to_thread(parent_logging_in, form.get("login", ""), form.get("password", ""))
     if parent is None:
-        log.warning(f"failed login as {form.get('login', '')!r}")
         return templates.TemplateResponse(
             request,
             "login.html",

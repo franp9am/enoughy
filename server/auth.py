@@ -8,7 +8,7 @@ import logging
 import secrets
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import bcrypt
 from fastapi import HTTPException, Request
@@ -50,6 +50,11 @@ def parent_from_credentials(
     return Parent(id=row["id"], login=row["login"], family_id=row["family_id"])
 
 
+def oldest_session() -> str:
+    """Sessions made before this are over, whatever the browser kept."""
+    return (datetime.now(timezone.utc) - timedelta(days=SESSION_DAYS)).isoformat(timespec="seconds")
+
+
 def current_parent(request: Request) -> Parent:
     """The parent whose session cookie this request carries; NotLoggedIn otherwise."""
     session_id = request.cookies.get(SESSION_COOKIE)
@@ -57,7 +62,7 @@ def current_parent(request: Request) -> Parent:
         raise NotLoggedIn()
     connection = db.connect()
     session = connection.execute(
-        "SELECT parent_id FROM sessions WHERE id = ?", (session_id,)
+        "SELECT parent_id FROM sessions WHERE id = ? AND created_at >= ?", (session_id, oldest_session())
     ).fetchone()
     if session is None:
         connection.close()
@@ -79,10 +84,12 @@ def local_path(candidate: str) -> str:
 def start_session(
     connection: sqlite3.Connection, parent_id: int, next_path: str = "/"
 ) -> RedirectResponse:
-    """A new session for the parent, and the browser sent to `next_path` with its cookie."""
+    """A new session for the parent, and the browser sent to `next_path` with its
+    cookie. The sessions that are over, anybody's, are deleted on the way."""
     session_id = secrets.token_urlsafe(32)
     created_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with connection:
+        connection.execute("DELETE FROM sessions WHERE created_at < ?", (oldest_session(),))
         connection.execute(
             "INSERT INTO sessions (id, parent_id, created_at) VALUES (?, ?, ?)",
             (session_id, parent_id, created_at),
