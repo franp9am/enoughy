@@ -16,9 +16,6 @@
 * server: HEAD on the public pages returns 405, and link previews and uptime
   checkers send it. Add it route by route, not by a middleware: `/logout` is a
   GET that deletes the session.
-* server: verify the Czech page for Seznam. Add the site in Seznam's webmaster
-  tools, copy the `seznam-wmt` meta tag it gives, put it next to the Google one
-  in `server/templates/landing_cs.html`, deploy, and confirm there.
 * server: a parent changes their own password on the page; until then
   `set_password.py` by the maintainer.
 * server: a second parent joins the family by an invite link from the first

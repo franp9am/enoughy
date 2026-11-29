@@ -43,3 +43,8 @@ def test_the_english_front_page_names_its_czech_twin(client):
     assert '<link rel="canonical" href="https://enoughy.com/">' in answer.text
     for link in HREFLANGS:
         assert link in answer.text
+
+
+def test_seznam_finds_its_verification_on_both_front_pages(client):
+    for page in ("/", "/cs"):
+        assert '<meta name="seznam-wmt" content="x4923qLC1POfb4ICHV8jREj3U56fG9aG">' in client.get(page).text
