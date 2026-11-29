@@ -8,7 +8,7 @@ import logging
 import re
 import sqlite3
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 log = logging.getLogger(__name__)
@@ -257,6 +257,17 @@ def last_seen(connection: sqlite3.Connection, child_id: int) -> LastSeenView | N
         synced=formatted_local_time(row["updated_at"]),
         remaining=duration_in_words(row["remaining_sec"]),
     )
+
+
+def in_first_week(connection: sqlite3.Connection, child_id: int) -> bool:
+    """Whether the child's machine first reported under a week ago. The notes
+    for somebody new are for these weeks only: a family of long standing never
+    sees them, and a new one not for ever. Compared as text, as the times are stored."""
+    week_ago = (datetime.now(timezone.utc) - timedelta(days=7)).isoformat(timespec="seconds")
+    return bool(connection.execute(
+        "SELECT MIN(updated_at) > :week_ago FROM status WHERE child_id = :child_id",
+        {"week_ago": week_ago, "child_id": child_id},
+    ).fetchone()[0])
 
 
 def pending_grants(connection: sqlite3.Connection, child_id: int) -> list[GrantView]:

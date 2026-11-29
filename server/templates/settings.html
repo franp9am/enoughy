@@ -66,7 +66,7 @@
 {% block content %}
     <a class="back" href="{{ url_for('index').include_query_params(child_id=child.id) }}">&larr; {{ child.name }}</a>
 
-    {% if fields %}
+    {% if fields and notes %}
     <div class="tip" data-tip="settings" hidden>
       <ul>
         <li>The night is stronger than the limit: the computer shuts down then, even with time left.</li>

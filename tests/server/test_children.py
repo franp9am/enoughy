@@ -1,6 +1,6 @@
 """A parent adds a child on the page and gets the setup code for the installer."""
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 import db
 
@@ -77,6 +77,28 @@ def test_the_setup_code_s_end_is_in_utc_for_the_browser_to_turn_local(anna_logge
     created = db.connect().execute("SELECT created_at FROM setup_codes").fetchone()["created_at"]
     assert datetime.fromisoformat(end[1]) - datetime.fromisoformat(created) == timedelta(hours=1)
     assert end[1].endswith("+00:00") and end[1][11:16] == end[2]
+
+
+def test_the_notes_for_somebody_new_are_for_a_childs_first_week(anna_logged_in):
+    anna_logged_in.post("/children", data={"name": "Tom"})
+    token = db.connect().execute("SELECT token FROM children").fetchone()["token"]
+    report = {"date": "2026-10-12", "time_spent_sec": 600, "carryover_sec": 0, "granted_sec": 0,
+              "remaining_sec": 3000, "last_tick": None, "applied_grant_ids": [], "settings": {"DAILY_LIMIT_SECONDS": 3600}}
+    monitor = {"Authorization": f"Bearer {token}"}
+    anna_logged_in.post("/api/sync", json=report, headers=monitor)
+    anna_logged_in.post("/grants", data={"child_id": 1, "minutes": 10})
+    page = anna_logged_in.get("/").text
+    assert 'data-tip="connected"' in page and 'data-tip="pending"' in page
+    assert 'data-tip="settings"' in anna_logged_in.get("/settings?child_id=1").text
+
+    # the same family a month on: a day that began eight days ago, and today's
+    eight_days_ago = (datetime.now(timezone.utc) - timedelta(days=8)).isoformat(timespec="seconds")
+    with db.connect() as connection:
+        connection.execute("UPDATE status SET updated_at = ?", (eight_days_ago,))
+    anna_logged_in.post("/api/sync", json=report | {"date": "2026-10-13"}, headers=monitor)
+    page = anna_logged_in.get("/").text
+    assert 'data-tip="' not in page and "Waiting for the next sync" in page
+    assert 'data-tip="' not in anna_logged_in.get("/settings?child_id=1").text
 
 
 def test_a_dashboard_without_children_leads_to_the_parent_page(anna_logged_in):

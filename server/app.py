@@ -31,7 +31,7 @@ from children import (
 )
 from views import (
     DISPLAY_TIMEZONE, child_reported_settings, csv_download, export_filename,
-    formatted_local_time, last_seen, last_week, pending_grants, setting_from_form,
+    formatted_local_time, in_first_week, last_seen, last_week, pending_grants, setting_from_form,
     settings_fields, settings_view, wanted_settings,
 )
 
@@ -398,8 +398,9 @@ def index(request: Request, child_id: int | None = None) -> Response:
         children[0] if children else None,
     )
     if selected_child is None:
-        waiting, status, week, settings = [], None, None, None
+        waiting, status, week, settings, notes = [], None, None, None, False
     else:
+        notes = in_first_week(connection, selected_child["id"])
         waiting = pending_grants(connection, selected_child["id"])
         status = last_seen(connection, selected_child["id"])
         week = last_week(connection, selected_child["id"])
@@ -416,6 +417,7 @@ def index(request: Request, child_id: int | None = None) -> Response:
             "last_seen": status,
             "settings": settings,
             "week": week,
+            "notes": notes,
         },
     )
 
@@ -812,6 +814,7 @@ def settings_page(request: Request, child_id: int) -> HTMLResponse:
         child = require_child_in_family(connection, child_id, parent.family_id)
         view = settings_view(connection, child_id)
         fields = settings_fields(connection, child_id)
+        notes = in_first_week(connection, child_id)
     finally:
         connection.close()
     return templates.TemplateResponse(
@@ -822,6 +825,7 @@ def settings_page(request: Request, child_id: int) -> HTMLResponse:
             "child": child,
             "settings": view,
             "fields": fields,
+            "notes": notes,
         },
     )
 

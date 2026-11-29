@@ -96,7 +96,7 @@
     </nav>
 
     <div class="card">
-      {% if last_seen %}
+      {% if last_seen and notes %}
       <div class="section notes">
         <div class="tip" data-tip="connected" hidden>
           <p><strong>{{ selected_child.name }}'s computer is set up.</strong> Good to know:</p>
@@ -137,6 +137,7 @@
       {% if pending_grants %}
       <div class="section">
         <h2>Waiting for the next sync</h2>
+        {% if notes %}
         <div class="tip" data-tip="pending" hidden>
           <p>Arrives within about a minute while {{ selected_child.name }} is logged in, otherwise
             soon after the next login. The computer must be online.</p>
@@ -144,6 +145,7 @@
             <a href="{{ settings_address }}">Settings</a>.</p>
           <button type="button">Got it</button>
         </div>
+        {% endif %}
         <ul class="grants">
           {% for grant in pending_grants %}
           <li>
@@ -181,7 +183,7 @@
           </tr>
           {% endif %}
         </table>
-        {% if settings and settings.waiting_since %}
+        {% if notes and settings and settings.waiting_since %}
         <p class="never">The new settings reach the computer within about a minute while {{ selected_child.name }} is
           logged in, otherwise soon after the next login. It must be online. Until then the old ones apply.</p>
         {% endif %}
