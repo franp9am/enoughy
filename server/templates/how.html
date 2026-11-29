@@ -24,17 +24,21 @@
 </style>
 {% endblock %}
 {% block heading %}{% endblock %}
+{% block contact_line %}{% endblock %}
 {% block content %}
 <a class="back" href="{{ url_for('intro') }}">&larr; Enoughy</a>
 <div class="card plain">
   <div class="section">
     <h2>How it works</h2>
     <ul class="points">
+      <li><span class="term">On the child's PC</span>You install Enoughy there. It counts the time and shuts the computer down.</li>
+      <li><span class="term">On your phone or computer</span>Nothing to install. You open enoughy.com in any browser, anywhere, to see the time and change the rules.</li>
       <li><span class="term">Daily limit</span>So much screen time a day, say an hour.</li>
-      <li><span class="term">Night</span>The computer is usable from one time to another, say 6:00 to 21:00, and shuts down at the second.</li>
+      <li><span class="term">Night</span>The child can use the computer from one time to another, say 6:00 to 21:00. Then it shuts down.</li>
       <li><span class="term">Carryover</span>Time the child does not use goes to the next day, up to a cap you choose.</li>
       <li><span class="term">Weekdays</span>Any day can have its own limit or its own night, say a longer Saturday.</li>
-      <li><span class="term">Extra time</span>When homework or a rainy day calls for more, you grant minutes from here, or take some away, and the computer picks it up within a minute if online.</li>
+      <li><span class="term">Extra time</span>When homework or a rainy day calls for more, you grant minutes on the dashboard, or take some away, and the computer picks it up within a minute if online.</li>
+      <li><span class="term">One child, one Windows account</span>The limit holds for the child's own account on that PC. Everyone else's account stays free, so make sure the child cannot access the other accounts.</li>
       <li><span class="term">Children and computers</span>Several children in a family &#10003;<br>Several children on one computer &#10003;<br>Several computers for one child &#10007; not yet, each gets its own limit for now<br>Phones, tablets, Mac, Linux &#10007; Windows PCs only</li>
     </ul>
   </div>

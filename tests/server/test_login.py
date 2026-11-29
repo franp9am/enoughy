@@ -1,4 +1,5 @@
 """A parent is whoever knows a parent's password, and stays one by the cookie."""
+import sqlite3
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -14,6 +15,28 @@ def test_right_password_names_the_parent(client):
     parent = auth.parent_from_credentials(connection, "anna", "correct horse")
     assert parent is not None
     assert parent.login == "anna"
+
+
+def test_a_login_is_the_same_in_any_case(client):
+    connection = db.connect()
+    add_parent.add_parent(connection, "anna", password="correct horse")
+    assert auth.parent_from_credentials(connection, "Anna", "correct horse").login == "anna"
+    with pytest.raises(sqlite3.IntegrityError):
+        add_parent.add_parent(connection, "ANNA", password="battery staple")
+
+
+def test_of_two_old_logins_that_differ_by_case_each_still_logs_in(client):
+    connection = db.connect()
+    add_parent.add_parent(connection, "anna", password="correct horse")
+    add_parent.add_parent(connection, "petr", password="battery staple")
+    connection.execute("UPDATE parents SET login = 'Anna' WHERE login = 'petr'")
+    assert auth.parent_from_credentials(connection, "anna", "correct horse").login == "anna"
+    assert auth.parent_from_credentials(connection, "Anna", "battery staple").login == "Anna"
+
+
+def test_a_space_after_the_login_does_not_matter(client):
+    add_parent.add_parent(db.connect(), "anna", password="correct horse")
+    assert client.post("/login", data={"login": "Anna ", "password": "correct horse"}).status_code == 200
 
 
 def test_wrong_password_names_nobody(client):

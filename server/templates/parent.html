@@ -8,6 +8,7 @@
   .setup code { font-size: 1.3rem; letter-spacing: .15em; color: #1a1a1a; user-select: all; }
   .setup form { display: inline; }
   .setup p { margin: .5rem 0 0; }
+  .setup a { color: inherit; }
   .setup button {
     padding: .2rem .7rem; border-radius: 6px; border: 1px solid #ccc; cursor: pointer;
     background: #fff; color: #444; font-size: .85rem; font-family: inherit;
@@ -16,6 +17,7 @@
   .remove { margin: .4rem 0 0; font-size: .85rem; text-align: right; }
   .remove button { padding: 0; border: 0; background: none; color: #888; cursor: pointer; font-size: inherit; font-family: inherit; }
   .remove button:hover { color: #b00; }
+  .first { margin: 0 0 .8rem; font-size: .9rem; line-height: 1.5; color: #555; }
   .add-child { display: flex; gap: .5rem; }
   .add-child input {
     flex: 1; padding: .55rem .6rem; border-radius: 6px;
@@ -65,17 +67,16 @@
     <div class="setup">
       {% if child.code %}
       Setup code for {{ child.name }}'s computer: <code>{{ child.code }}</code>,
-      good until {{ child.good_until }}.
-      On that computer, open <strong>enoughy.com/install</strong>, run the installer and type the code.
+      good until <time datetime="{{ child.good_until }}">{{ child.good_until[11:16] }} UTC</time>.
+      <p>On that computer, open <strong>enoughy.com/install</strong>, run the installer and type the code.</p>
+      <p>{{ child.name }} needs their own Windows account there, not one shared with you.
+        <a href="{{ url_for('manual') }}#child-account">How to make one</a></p>
       {% else %}
       <form method="post" action="{{ url_for('new_setup_code') }}">
         <input type="hidden" name="child_id" value="{{ child.id }}">
         <button type="submit">Setup code</button>
       </form>
       for {{ child.name }}'s computer, good for {{ lifetime_hours }} hour{{ 's' if lifetime_hours != 1 }}.
-      {% if not child.synced %}
-      <p>Already used the code? Restart that computer and log in to {{ child.name }}'s Windows account.</p>
-      {% endif %}
       {% endif %}
     </div>
     <form class="remove" method="post" action="{{ url_for('delete_child') }}"
@@ -86,6 +87,10 @@
   </div>
   {% endfor %}
   <div class="section">
+    {% if not children %}
+    <p class="first">Enoughy is installed on your child's PC. This site is your remote control, from any browser.</p>
+    <p class="first">Type your child's name to get the code for the installation.</p>
+    {% endif %}
     <form class="add-child" method="post" action="{{ url_for('create_child') }}">
       <input type="text" name="name" placeholder="{% if children %}Another child's name{% else %}The child's name{% endif %}" maxlength="32" required>
       <button type="submit">Add</button>
@@ -114,6 +119,12 @@
 </dialog>
 {% endblock %}
 {% block script %}
+<script>
+  // the server knows no time zone of the parent's, the browser does
+  document.querySelectorAll("time").forEach(time => {
+    time.textContent = new Date(time.dateTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  });
+</script>
 {% if wrong_password %}
 <script>
   // a wrong password brings the page back with the popup open again

@@ -27,7 +27,7 @@
     background: #1a1a1a; color: #fff; font-size: .95rem; font-family: inherit;
   }
   .grant-form button:active { transform: translateY(1px); }
-  .grants { list-style: none; margin: 0; padding: 0; }
+  .grants { list-style: none; margin: .8rem 0 0; padding: 0; }
   .grants li {
     display: flex; align-items: baseline; gap: .6rem;
     padding: .45rem .7rem; margin-bottom: .35rem; border-radius: 6px;
@@ -43,7 +43,16 @@
   .status th { text-align: left; font-weight: 400; color: #888; }
   .status td { text-align: right; }
   .status tr:last-child th, .status tr:last-child td { border-bottom: none; }
+  /* what to do until the first sync; a quiet dash before each, as on the front page */
+  .steps { margin: 0; padding-left: 1.4rem; list-style: "\2013\00a0\00a0"; font-size: .9rem; line-height: 1.5; color: #555; }
+  .steps li { margin: 0 0 .5rem; }
+  .steps li:last-child { margin: 0; }
+  .steps li::marker { color: #999; }
   .never { margin: 0; font-size: .9rem; line-height: 1.5; color: #555; }
+  /* no empty row once the note in it is read */
+  .notes:not(:has(.tip:not([hidden]))) { display: none; }
+  .notes .tip { margin: 0; }
+  .status + .never { margin-top: .8rem; }
   .never + .never { margin-top: .6rem; color: #888; }
   .never a { color: inherit; }
   .status .waiting {
@@ -51,6 +60,8 @@
     color: #a3170c;
   }
   .status a { color: inherit; }
+  /* the one link among the grey labels, dark so that it looks like one */
+  .status th a { color: #1a1a1a; }
   .week h2 { display: flex; align-items: baseline; }
   .week .total { margin-left: auto; font-weight: 400; color: #888; font-size: .85rem; }
   .chart { display: flex; align-items: stretch; gap: .35rem; height: 8rem; }
@@ -76,6 +87,7 @@
 {% endblock %}
 {% block content %}
     {% if children %}
+    {% set settings_address = url_for('settings_page').include_query_params(child_id=selected_child.id) %}
     <nav class="tabs">
       {% for child in children %}
       <a class="tab {% if child.id == selected_child.id %}selected{% endif %}"
@@ -84,13 +96,32 @@
     </nav>
 
     <div class="card">
+      {% if last_seen %}
+      <div class="section notes">
+        <div class="tip" data-tip="connected" hidden>
+          <p><strong>{{ selected_child.name }}'s computer is set up.</strong> Good to know:</p>
+          <ul>
+            <li>To change the daily limit or the night, click <a href="{{ settings_address }}">Settings</a> below.</li>
+            <li>Time counts while {{ selected_child.name }} is logged in and the screen is unlocked.</li>
+            <li>When the time is up or the night begins, the computer says so and shuts down three minutes later.</li>
+            <li>It reports here every minute while {{ selected_child.name }} is logged in, and not at all otherwise.</li>
+            <li>Opened this in {{ selected_child.name }}'s Windows account? Log off here, or
+              {{ selected_child.name }} can grant extra time too.</li>
+          </ul>
+          <button type="button">Got it</button>
+        </div>
+      </div>
+      {% endif %}
       {% if not last_seen %}
       <div class="section">
         <h2>Waiting for {{ selected_child.name }}'s computer</h2>
-        <p class="never">After the installation, restart the computer and log in to {{ selected_child.name }}'s
-          Windows account, with the internet on. Within 2 minutes {{ selected_child.name }}'s time appears here,
-          and you can grant extra time and change the limits.</p>
-        <p class="never">Not installed yet? The setup code is on <a href="{{ url_for('parent_page') }}">your page</a>.</p>
+        <ul class="steps">
+          <li>Install Enoughy on {{ selected_child.name }}'s PC and restart.</li>
+          <li>Log in to <strong>{{ selected_child.name }}'s Windows account</strong>.</li>
+          <li>Within 2 minutes {{ selected_child.name }}'s dashboard will appear here. Open it on your own phone
+            or computer, anywhere.</li>
+          <li>On the dashboard, you get the option to grant extra time or change settings.</li>
+        </ul>
       </div>
       {% else %}
       <div class="section">
@@ -106,6 +137,13 @@
       {% if pending_grants %}
       <div class="section">
         <h2>Waiting for the next sync</h2>
+        <div class="tip" data-tip="pending" hidden>
+          <p>Arrives within about a minute while {{ selected_child.name }} is logged in, otherwise
+            soon after the next login. The computer must be online.</p>
+          <p>Extra time does not move the night. For a later evening, change the night in
+            <a href="{{ settings_address }}">Settings</a>.</p>
+          <button type="button">Got it</button>
+        </div>
         <ul class="grants">
           {% for grant in pending_grants %}
           <li>
@@ -131,10 +169,10 @@
           </tr>
           {% if settings %}
           <tr>
-            <th><a href="{{ url_for('settings_page').include_query_params(child_id=selected_child.id) }}">Settings</a></th>
+            <th><a href="{{ settings_address }}">Settings</a></th>
             <td>{{ settings.in_force }}
               {% if settings.waiting_since %}
-              <span class="waiting">new ones waiting since {{ settings.waiting_since }}</span>
+              <span class="waiting">new ones saved, not yet on the computer</span>
               {% endif %}
               {% if settings.refused %}
               <span class="waiting">the PC refused the last change</span>
@@ -143,6 +181,10 @@
           </tr>
           {% endif %}
         </table>
+        {% if settings and settings.waiting_since %}
+        <p class="never">The new settings reach the computer within about a minute while {{ selected_child.name }} is
+          logged in, otherwise soon after the next login. It must be online. Until then the old ones apply.</p>
+        {% endif %}
       </div>
 
       <div class="section week">

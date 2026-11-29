@@ -8,8 +8,6 @@ from datetime import datetime, timedelta
 
 from fastapi import HTTPException
 
-from views import formatted_local_time
-
 # A setup code, the six digits the installer trades for a child's token and
 # secret, lasts this long after the page shows it: from the page to the
 # child's computer, with the download and the account pages in between.
@@ -17,9 +15,9 @@ SETUP_CODE_LIFETIME = timedelta(hours=1)
 
 
 def children_in_family(connection: sqlite3.Connection, family_id: int, now: datetime) -> list[dict]:
-    """Each child with its setup code and the local time the code is good
-    until, both None once it is used or past its lifetime; and whether its
-    machine has reported at least once."""
+    """Each child with its setup code and the UTC time the code is good
+    until, both None once it has served or is past its lifetime; and whether
+    its machine has reported at least once."""
     lifetime_ago = (now - SETUP_CODE_LIFETIME).isoformat(timespec="seconds")
     rows = connection.execute(
         """SELECT children.id, name, code, created_at,
@@ -34,9 +32,8 @@ def children_in_family(connection: sqlite3.Connection, family_id: int, now: date
             "id": row["id"],
             "name": row["name"],
             "code": row["code"],
-            "good_until": row["code"] and formatted_local_time(
-                (datetime.fromisoformat(row["created_at"]) + SETUP_CODE_LIFETIME).isoformat()
-            ),
+            "good_until": row["code"]
+            and (datetime.fromisoformat(row["created_at"]) + SETUP_CODE_LIFETIME).isoformat(),
             "synced": row["synced"],
         }
         for row in rows

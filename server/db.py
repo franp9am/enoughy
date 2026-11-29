@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS children (
 -- A setup code: the six digits the page shows when a child is added and
 -- the parent types into the installer, which trades it for the child's
 -- token and secret. A child has one at a time, a new one replaces it, and
--- it is deleted when used or expired. Codes are looked up by `code` alone,
+-- it is deleted at the child's first sync. Codes are looked up by `code` alone,
 -- so the pending ones are unique across families.
 CREATE TABLE IF NOT EXISTS setup_codes (
     child_id INTEGER PRIMARY KEY REFERENCES children(id),

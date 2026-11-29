@@ -35,9 +35,12 @@ from views import (
     settings_fields, settings_view, wanted_settings,
 )
 
-# What enoughy.com/install sends the browser to: the exe of the newest release,
-# which release.ps1 uploads under this name. The page tells the parent the
-# address, since it is typed on the child's computer, not clicked.
+# Where a parent whose setup is stuck writes; on the pages of the setup and the manual.
+CONTACT_EMAIL = "peter.franek@gmail.com"
+
+# The download on enoughy.com/install: the exe of the newest release, which
+# release.ps1 uploads under this name. The parent's page tells the address of
+# that page, since it is typed on the child's computer, not clicked.
 INSTALLER_URL = "https://github.com/franp9am/enoughy/releases/latest/download/enoughy-setup.exe"
 
 # The public pages, the ones worth finding by a search. The front page is
@@ -176,6 +179,8 @@ db.create_schema()
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
+templates.env.globals["contact_link"] = f"mailto:{CONTACT_EMAIL}"
+templates.env.globals["contact_shown"] = CONTACT_EMAIL
 
 
 @app.exception_handler(NotLoggedIn)
@@ -196,6 +201,12 @@ def sync(http_request: Request, sync_request: SyncRequest) -> SyncResponse:
     reported_settings = sync_request.settings
     connection = db.connect()
     with connection:
+        # the child's first sync ever: the install worked, so its setup code has served
+        connection.execute(
+            """DELETE FROM setup_codes WHERE child_id = :child_id
+               AND NOT EXISTS (SELECT 1 FROM status WHERE child_id = :child_id)""",
+            {"child_id": child_id},
+        )
         connection.execute(
             """INSERT INTO status (child_id, date, time_spent_sec, carryover_sec,
                                    granted_sec, remaining_sec, last_tick, updated_at,
@@ -281,8 +292,9 @@ def sync(http_request: Request, sync_request: SyncRequest) -> SyncResponse:
 @app.post("/api/setup")
 def setup(request: SetupRequest) -> SetupResponse:
     """The installer trades the setup code for the child's token and secret.
-    The code is gone with the trade, so it works once; one past its lifetime
-    is as unknown as a wrong one. A child from before secrets gets one here,
+    The code stays good after the trade, for a parent who goes back in the
+    installer or starts it again; the child's first sync ends it. One past its
+    lifetime is as unknown as a wrong one. A child from before secrets gets one here,
     since the installer is about to write what the server says. The code is
     the only credential, and what keeps it from being guessed is the rate
     limit in front of the server."""
@@ -301,9 +313,6 @@ def setup(request: SetupRequest) -> SetupResponse:
                 "UPDATE children SET secret = :secret WHERE id = :child_id",
                 {"secret": secret, "child_id": child["id"]},
             )
-            connection.execute(
-                "DELETE FROM setup_codes WHERE child_id = :child_id", {"child_id": child["id"]}
-            )
     connection.close()
     if child is None:
         log.warning("setup with an unknown or expired code")
@@ -314,9 +323,18 @@ def setup(request: SetupRequest) -> SetupResponse:
 
 @app.head("/install")
 @app.get("/install")
-def install() -> RedirectResponse:
-    """The address a parent types on the child's computer; follows every release."""
-    return RedirectResponse(INSTALLER_URL, status_code=302)
+def install(request: Request) -> HTMLResponse:
+    """The address a parent types on the child's computer: the download, which
+    follows every release, and the steps with it, at the screen they happen on."""
+    return templates.TemplateResponse(
+        request,
+        "install.html",
+        {
+            "parent": parent_if_logged_in(request),
+            "installer_url": INSTALLER_URL,
+            "on_windows": "Windows" in request.headers.get("user-agent", ""),
+        },
+    )
 
 
 @app.get("/extra-time-codes")
@@ -452,7 +470,7 @@ def parent_logging_in(login: str, password: str) -> Parent | None:
     try:
         parent = parent_from_credentials(connection, login, password)
         if parent is None:
-            row = connection.execute("SELECT id FROM parents WHERE login = ?", (login,)).fetchone()
+            row = connection.execute("SELECT id FROM parents WHERE login = ? COLLATE NOCASE", (login,)).fetchone()
             log.warning(f"failed login of parent {row['id']}" if row else "failed login, no such login")
         return parent
     finally:
@@ -463,7 +481,7 @@ def parent_logging_in(login: str, password: str) -> Parent | None:
 async def login(request: Request) -> Response:
     form = await request.form()
     # in a thread: bcrypt takes ~100 ms, and the devices' syncs must not wait for it
-    parent = await asyncio.to_thread(parent_logging_in, form.get("login", ""), form.get("password", ""))
+    parent = await asyncio.to_thread(parent_logging_in, form.get("login", "").strip(), form.get("password", ""))
     if parent is None:
         return templates.TemplateResponse(
             request,
@@ -520,6 +538,29 @@ def new_parent(login: str, password: str) -> int:
         connection.close()
 
 
+def registration_faults(login: str, password: str, password_again: str) -> list[str]:
+    """Everything wrong with the form, said at once and the login first: a
+    parent who fights the password should not hear only then that the login
+    was taken all along. A family's name is as taken as a parent's login, see
+    add_parent. With a connection of its own, since it runs in a thread."""
+    connection = db.connect()
+    try:
+        taken = connection.execute(
+            """SELECT 1 FROM parents WHERE login = :login COLLATE NOCASE
+               UNION ALL SELECT 1 FROM families WHERE name = :login""",
+            {"login": login},
+        ).fetchone()
+    finally:
+        connection.close()
+    fault = add_parent.password_fault(password, login)
+    # the first letter only: capitalize() would lower a second sentence's
+    return (
+        ([f"{login} is taken."] if taken else [])
+        + (["The two passwords differ."] if password != password_again else [])
+        + ([fault[:1].upper() + fault[1:] + "."] if fault else [])
+    )
+
+
 @app.post("/register")
 async def register(request: Request) -> Response:
     form = await request.form()
@@ -528,42 +569,30 @@ async def register(request: Request) -> Response:
         return by_invitation_only(request)
     if registration_full():
         return paused_for_today(request)
+    login = form.get("login", "").strip()
+    password = form.get("password", "")
+
+    def form_again(error: str) -> HTMLResponse:
+        """With the login as typed, so only the password is typed again."""
+        return templates.TemplateResponse(
+            request, "register.html", {"error": error, "invitation": invitation, "login": login}, status_code=400
+        )
+
     if form.get("website", ""):
         # the field no person sees: a robot that fills every field filled it.
         # The form comes back, in case a browser's autofill did it for a person.
         log.warning("registration with the hidden field filled, refused")
-        return templates.TemplateResponse(
-            request,
-            "register.html",
-            {"error": "That did not go through.\nPlease type the fields yourself and try again.", "invitation": invitation},
-            status_code=400,
-        )
-    login = form.get("login", "").strip()
-    if form.get("password", "") != form.get("password_again", ""):
-        return templates.TemplateResponse(
-            request,
-            "register.html",
-            {"error": "The two passwords differ.", "invitation": invitation},
-            status_code=400,
-        )
+        return form_again("That did not go through.\nPlease type the fields yourself and try again.")
+    # in threads, as the login is: the password is weighed, and then hashed
+    faults = await asyncio.to_thread(registration_faults, login, password, form.get("password_again", ""))
+    if faults:
+        return form_again("\n".join(faults))
     try:
-        # in a thread, as the login is: the password is weighed and hashed here
-        parent_id = await asyncio.to_thread(new_parent, login, form.get("password", ""))
-    except ValueError as error:
-        return templates.TemplateResponse(
-            request,
-            "register.html",
-            # the first letter only: capitalize() would lower a second sentence's
-            {"error": str(error)[:1].upper() + str(error)[1:] + ".", "invitation": invitation},
-            status_code=400,
-        )
-    except sqlite3.IntegrityError:
-        return templates.TemplateResponse(
-            request,
-            "register.html",
-            {"error": f"{login} is taken.", "invitation": invitation},
-            status_code=400,
-        )
+        parent_id = await asyncio.to_thread(new_parent, login, password)
+    except ValueError as error:  # a login that is empty or too long, which the form does not send
+        return form_again(str(error)[:1].upper() + str(error)[1:] + ".")
+    except sqlite3.IntegrityError:  # taken in the meantime
+        return form_again(f"{login} is taken.")
     log.info(f"parent {parent_id} registered as {login!r}")
     registered_at.append(datetime.now(timezone.utc))
     if registration_full():

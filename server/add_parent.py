@@ -51,7 +51,7 @@ def password_fault(password: str, login: str) -> str | None:
     if len(password.encode()) > 72:  # bcrypt's own end, and it would raise past it
         return "password too long"
     if zxcvbn(password, user_inputs=[login, "enoughy"] + CZECH_WORDS)["guesses"] < MIN_PASSWORD_GUESSES:
-        return "password too simple, robots would guess it.\nPlease try another one"
+        return "password too simple, robots would guess it.\nTry three unrelated words, or a short sentence"
     return None
 
 
@@ -74,6 +74,8 @@ def add_parent(
     # database does not give the passwords up, fast enough for a login form.
     password_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt(rounds=10))
     with connection:  # one transaction: a taken login leaves no family behind
+        if connection.execute("SELECT 1 FROM parents WHERE login = ? COLLATE NOCASE", (login,)).fetchone():
+            raise sqlite3.IntegrityError("the login is taken, perhaps in another case")
         if family_name is None:
             family = connection.execute("INSERT INTO families (name) VALUES (?)", (login,)).lastrowid
         else:

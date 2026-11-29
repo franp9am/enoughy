@@ -66,6 +66,16 @@
 {% block content %}
     <a class="back" href="{{ url_for('index').include_query_params(child_id=child.id) }}">&larr; {{ child.name }}</a>
 
+    {% if fields %}
+    <div class="tip" data-tip="settings" hidden>
+      <ul>
+        <li>The night is stronger than the limit: the computer shuts down then, even with time left.</li>
+        <li>Carryover adds the time not used today to the next days, up to the cap.</li>
+        <li>A longer Saturday or an earlier night before school: open the exceptions.</li>
+      </ul>
+      <button type="button">Got it</button>
+    </div>
+    {% endif %}
     <div class="card plain">
       <div class="section">
         <h2>In force on {{ child.name }}'s PC
@@ -75,7 +85,8 @@
         {% if settings %}
         <p class="in-force">{{ settings.in_force }}</p>
         {% if settings.waiting_since %}
-        <p class="note">new ones waiting since {{ settings.waiting_since }}</p>
+        <p class="note">Saved. {{ child.name }}'s computer gets the new ones within about a minute while {{ child.name }} is
+          logged in, otherwise soon after the next login. It must be online. Until then the old ones apply.</p>
         {% endif %}
         {% if settings.refused %}
         <p class="note">the PC refused the last change: {{ settings.refused }}</p>

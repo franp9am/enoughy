@@ -1,5 +1,6 @@
 """A parent adds a child on the page and gets the setup code for the installer."""
 import re
+from datetime import datetime, timedelta
 
 import db
 
@@ -18,9 +19,13 @@ def test_adding_a_child_shows_its_setup_code_and_not_the_token(anna_logged_in):
     assert traded.json() == {"token": tom["token"], "secret": tom["secret"]}
 
 
-def test_a_used_or_expired_code_gives_way_to_a_button_for_a_new_one(anna_logged_in):
+def test_a_code_that_has_served_gives_way_to_a_button_for_a_new_one(anna_logged_in):
     page = anna_logged_in.post("/children", data={"name": "Tom"}).text
-    anna_logged_in.post("/api/setup", json={"code": setup_code(page)})
+    token = anna_logged_in.post("/api/setup", json={"code": setup_code(page)}).json()["token"]
+    assert "<code>" in anna_logged_in.get("/parent").text  # still good, for another try
+    report = {"date": "2026-10-12", "time_spent_sec": 600, "carryover_sec": 0, "granted_sec": 0,
+              "remaining_sec": 3000, "last_tick": None, "applied_grant_ids": []}
+    anna_logged_in.post("/api/sync", json=report, headers={"Authorization": f"Bearer {token}"})
     page = anna_logged_in.get("/parent").text
     assert "<code>" not in page and "Setup code</button>" in page
     page = anna_logged_in.post("/children/setup-code", data={"child_id": 1}).text
@@ -50,16 +55,13 @@ def test_adding_a_child_needs_a_login(client):
     assert answer.headers["location"] == "/login"
 
 
-def test_until_the_first_sync_both_pages_say_what_to_do_next(anna_logged_in):
+def test_until_the_first_sync_the_dashboard_says_what_to_do_next(anna_logged_in):
     anna_logged_in.post("/children", data={"name": "Ann"})
-    page = anna_logged_in.post("/children", data={"name": "Tom"}).text
-    assert "Already used the code?" not in page  # both codes are still good
-    anna_logged_in.post("/api/setup", json={"code": re.findall(r"<code>(\d{6})</code>", page)[1]})
+    anna_logged_in.post("/children", data={"name": "Tom"})
     tom = db.connect().execute("SELECT id, token FROM children WHERE name = 'Tom'").fetchone()
     dashboard = f"/?child_id={tom['id']}"
     assert "Waiting for Tom's computer" in anna_logged_in.get(dashboard).text
     assert "Grant extra time" not in anna_logged_in.get(dashboard).text
-    assert "log in to Tom's Windows account" in anna_logged_in.get("/parent").text
 
     report = {"date": "2026-10-12", "time_spent_sec": 600, "carryover_sec": 0, "granted_sec": 0,
               "remaining_sec": 3000, "last_tick": None, "applied_grant_ids": []}
@@ -67,7 +69,14 @@ def test_until_the_first_sync_both_pages_say_what_to_do_next(anna_logged_in):
     page = anna_logged_in.get(dashboard).text
     assert "Waiting for Tom's computer" not in page and "Grant extra time" in page
     assert "Waiting for Ann's computer" in anna_logged_in.get("/").text  # she has not synced
-    assert "Already used the code?" not in anna_logged_in.get("/parent").text
+
+
+def test_the_setup_code_s_end_is_in_utc_for_the_browser_to_turn_local(anna_logged_in):
+    page = anna_logged_in.post("/children", data={"name": "Tom"}).text
+    end = re.search(r'<time datetime="([^"]+)">(\d\d:\d\d) UTC</time>', page)
+    created = db.connect().execute("SELECT created_at FROM setup_codes").fetchone()["created_at"]
+    assert datetime.fromisoformat(end[1]) - datetime.fromisoformat(created) == timedelta(hours=1)
+    assert end[1].endswith("+00:00") and end[1][11:16] == end[2]
 
 
 def test_a_dashboard_without_children_leads_to_the_parent_page(anna_logged_in):

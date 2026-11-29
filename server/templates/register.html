@@ -10,7 +10,11 @@
     border: 1px solid #ccc; background: #fff; color: #1a1a1a;
     font-size: 1rem; font-family: inherit;
   }
+  .login-form .show { display: flex; align-items: center; gap: .4rem; font-size: .9rem; color: #555; }
+  .login-form .show input { margin: 0; }
   .login-form input:focus { outline: none; border-color: #888; }
+  /* the two password boxes, once they hold the same */
+  .login-form input.same, .login-form input.same:focus { border-color: #2e9e5b; background: #f1faf4; }
   .login-form button {
     justify-self: end; padding: .55rem 1.4rem; border-radius: 6px;
     border: 1px solid #1a1a1a; cursor: pointer;
@@ -34,15 +38,16 @@
     {% elif full %}
     <p class="note">Registration is paused after an unusual number of new accounts today. Please come back tomorrow.</p>
     {% else %}
-    <form class="login-form" method="post" action="{{ url_for('register') }}">
+    <form class="login-form" method="post" action="{{ url_for('register') }}" onsubmit="this.password.type = this.password_again.type = 'password'">
       <input type="hidden" name="invitation" value="{{ invitation }}">
       {% if error %}<p class="error">{{ error }}</p>{% endif %}
       {# for robots only: a person neither sees it nor tabs into it, and whoever fills it is refused #}
       <p class="trap" aria-hidden="true"><input type="text" name="website" placeholder="Website" tabindex="-1" autocomplete="off"></p>
-      <input type="text" name="login" placeholder="Login" autocomplete="username" maxlength="64" autofocus required>
-      <input type="password" name="password" placeholder="Password, 8 characters or more" autocomplete="new-password" minlength="8" maxlength="64" required>
+      <input type="text" name="login" placeholder="Login" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="64" value="{{ login }}" {% if not login %}autofocus{% endif %} required>
+      <input type="password" name="password" placeholder="Password, 8 characters or more" autocomplete="new-password" minlength="8" maxlength="64" {% if login %}autofocus{% endif %} required>
       <input type="password" name="password_again" placeholder="Password again" autocomplete="new-password" required>
-      <p class="note">Choose a password that is hard to guess. A common word, a name or a year will be refused.</p>
+      <label class="show"><input type="checkbox" onchange="this.form.password.type = this.form.password_again.type = this.checked ? 'text' : 'password'"> Show passwords</label>
+      <p class="note">Choose a password that is hard to guess: three unrelated words, or a short sentence. A common word, a name or a year will be refused.</p>
       <p class="note">We ask for no email, so there is no password recovery. Use a password manager or write it down.</p>
       <p class="note">What the server keeps, and for how long: <a href="{{ url_for('manual') }}#data">Your data</a>.</p>
       <button type="submit">Register</button>
@@ -51,4 +56,15 @@
     <p class="aside">Already registered? <a href="{{ url_for('login_form') }}">Sign in</a></p>
   </div>
 </div>
+{% endblock %}
+{% block script %}
+<script>
+  // the two password boxes turn green once they hold the same
+  const form = document.querySelector(".login-form");
+  if (form) form.oninput = () => {
+    const same = form.password.value !== "" && form.password.value === form.password_again.value;
+    form.password.classList.toggle("same", same);
+    form.password_again.classList.toggle("same", same);
+  };
+</script>
 {% endblock %}

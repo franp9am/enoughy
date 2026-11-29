@@ -73,7 +73,6 @@ def test_the_forms_and_the_code_page_are_kept_out_of_the_index(client):
 
 
 def test_the_public_pages_answer_head_and_logout_does_not(client):
-    for page in ("/", "/intro", "/cs", "/how", "/why", "/manual", "/health"):
+    for page in ("/", "/intro", "/cs", "/how", "/why", "/manual", "/install", "/health"):
         assert client.head(page).status_code == 200
-    assert client.head("/install", follow_redirects=False).status_code == 302
     assert client.head("/logout", follow_redirects=False).status_code == 405

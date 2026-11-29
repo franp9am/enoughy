@@ -47,6 +47,22 @@
     width: 1.1rem; height: 1.1rem;
     fill: none; stroke: #999; stroke-width: 1.7; stroke-linecap: round;
   }
+  /* a note for somebody new here, until "Got it" */
+  .tip {
+    margin: 0 0 1rem; padding: .8rem 1rem; border-radius: 8px;
+    background: #fdf8e4; border: 1px solid #ecdfae; font-size: .9rem; line-height: 1.5; color: #555;
+  }
+  .tip[hidden] { display: none; }
+  .tip p { margin: 0 0 .5rem; }
+  .tip ul { margin: 0 0 .5rem; padding-left: 1.1rem; }
+  .tip li { margin: 0 0 .3rem; }
+  .tip a { color: inherit; }
+  .tip button {
+    padding: .2rem .7rem; border-radius: 6px; border: 1px solid #ccc; cursor: pointer;
+    background: #fff; color: #444; font-size: .85rem; font-family: inherit;
+  }
+  .contact { margin: 2rem 0 0; font-size: .9rem; color: #666; }
+  .contact a { color: #1a1a1a; }
 </style>
 {% block style %}{% endblock %}
 </head>
@@ -59,7 +75,19 @@
       </svg>{{ parent.login }}</a>{% endif %}{% endblock %}</h1>
 
     {% block content %}{% endblock %}
+    {% block contact_line %}
+    <p class="contact">{% block contact %}Something doesn't work, or isn't clear? Write to me:{% endblock %}
+      <a href="{{ contact_link }}">{{ contact_shown }}</a></p>
+    {% endblock %}
   </div>
+  <script>
+    // a tip shows until its "Got it", which this browser remembers
+    document.querySelectorAll(".tip[data-tip]").forEach(tip => {
+      const seen = "seen-" + tip.dataset.tip;
+      tip.hidden = localStorage.getItem(seen) !== null;
+      tip.querySelector("button").onclick = () => { localStorage.setItem(seen, "1"); tip.hidden = true; };
+    });
+  </script>
   {% block script %}{% endblock %}
 </body>
 </html>

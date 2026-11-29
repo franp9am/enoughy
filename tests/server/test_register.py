@@ -50,7 +50,7 @@ def test_a_short_password_shows_the_form_again(client, register):
 def test_a_guessable_password_shows_the_form_again(client, register, password):
     answer = register("anna", password)
     assert answer.status_code == 400
-    assert "Password too simple, robots would guess it.\nPlease try another one." in answer.text
+    assert "Password too simple, robots would guess it.\nTry three unrelated words, or a short sentence." in answer.text
     assert "session" not in client.cookies
 
 
@@ -104,6 +104,21 @@ def test_two_different_passwords_show_the_form_again(client, register):
     assert answer.status_code == 400
     assert "The two passwords differ" in answer.text
     assert "session" not in client.cookies
+
+
+def test_everything_wrong_is_said_at_once_and_the_login_first(client, register):
+    add_parent.add_parent(db.connect(), "eva", password="correct horse")
+    answer = register("Eva", "eva12345", again="eva12346")
+    assert answer.status_code == 400
+    assert "Eva is taken.\nThe two passwords differ.\nPassword too simple" in answer.text
+    assert "session" not in client.cookies
+
+
+def test_a_refused_form_comes_back_with_the_login(client, register):
+    answer = register("anna", "short")
+    assert 'name="login"' in answer.text and 'value="anna"' in answer.text
+    assert answer.text.count('type="password"') == 2 and "Show passwords" in answer.text
+    assert 'value=""' in client.get("/register").text  # a fresh form has none
 
 
 def test_set_password_changes_it_and_logs_the_parent_out(anna_logged_in, monkeypatch):

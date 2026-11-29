@@ -36,9 +36,13 @@ class NotLoggedIn(Exception):
 def parent_from_credentials(
     connection: sqlite3.Connection, login: str, password: str
 ) -> Parent | None:
-    """The parent with this login and password, or None."""
+    """The parent with this login and password, or None. A phone's keyboard
+    starts a word with a capital, so the case does not matter; of two logins
+    from before that, the one as typed comes first."""
     row = connection.execute(
-        "SELECT id, login, family_id, password_hash FROM parents WHERE login = :login",
+        """SELECT id, login, family_id, password_hash FROM parents
+           WHERE login = :login COLLATE NOCASE
+           ORDER BY login != :login, id LIMIT 1""",
         {"login": login},
     ).fetchone()
     if row is None or not row["password_hash"]:

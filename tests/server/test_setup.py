@@ -4,6 +4,9 @@ from datetime import datetime, timedelta, timezone
 import app
 import db
 
+REPORT = {"date": "2026-10-12", "time_spent_sec": 600, "carryover_sec": 0, "granted_sec": 0,
+          "remaining_sec": 3000, "last_tick": None, "applied_grant_ids": []}
+
 
 def code_made(code: str, age: timedelta = timedelta(0)) -> None:
     """The one code Tom has, in place of the one the page made with him."""
@@ -15,14 +18,30 @@ def code_made(code: str, age: timedelta = timedelta(0)) -> None:
         )
 
 
-def test_a_code_is_traded_for_the_token_and_the_secret_once(anna_logged_in):
+def test_a_code_is_traded_for_the_token_and_the_secret_until_the_first_sync(anna_logged_in):
     anna_logged_in.post("/children", data={"name": "Tom"})
     code_made("123456")
     answer = anna_logged_in.post("/api/setup", json={"code": " 123456 "})
     assert answer.status_code == 200
     tom = db.connect().execute("SELECT token, secret FROM children").fetchone()
     assert answer.json() == {"token": tom["token"], "secret": tom["secret"]}
+    # the parent went back in the installer, or cancelled it and started again
+    assert anna_logged_in.post("/api/setup", json={"code": "123456"}).json() == answer.json()
+
+    monitor = {"Authorization": f"Bearer {tom['token']}"}
+    assert anna_logged_in.post("/api/sync", json=REPORT, headers=monitor).status_code == 200
     assert anna_logged_in.post("/api/setup", json={"code": "123456"}).status_code == 401
+
+
+def test_a_code_for_a_reinstall_outlives_the_syncs_of_the_old_install(anna_logged_in):
+    anna_logged_in.post("/children", data={"name": "Tom"})
+    token = db.connect().execute("SELECT token FROM children").fetchone()["token"]
+    monitor = {"Authorization": f"Bearer {token}"}
+    anna_logged_in.post("/api/sync", json=REPORT, headers=monitor)
+    anna_logged_in.post("/children/setup-code", data={"child_id": 1})
+    code_made("123456")
+    anna_logged_in.post("/api/sync", json=REPORT, headers=monitor)
+    assert anna_logged_in.post("/api/setup", json={"code": "123456"}).status_code == 200
 
 
 def test_a_child_without_a_secret_gets_one_with_the_trade(anna_logged_in):

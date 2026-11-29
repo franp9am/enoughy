@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Install &middot; Enoughy{% endblock %}
+{% block description %}Download Enoughy for a child's Windows PC, with the steps of the installation.{% endblock %}
+{% block style %}
+<style>
+  /* a reading page, as the manual */
+  .page { max-width: 42rem; }
+  h1 { margin: 0; min-height: 0; }
+  h2 { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; font-size: 1.9rem; margin: .5rem 0 1rem; }
+  .page p { font-size: .95rem; line-height: 1.55; color: #555; }
+  .page a { color: #1a1a1a; }
+  .page .download {
+    display: inline-block; padding: .65rem 1.6rem; border-radius: 6px; text-decoration: none;
+    border: 1px solid #1a1a1a; background: #1a1a1a; color: #fff;
+  }
+  .page .elsewhere { padding: .7rem 1rem; border-radius: 8px; background: #fce6e3; border: 1px solid #e9a89f; color: #a3170c; }
+  /* a quiet dash before each, as on the front page */
+  .steps { margin: 1.6rem 0; padding-left: 1.4rem; list-style: "\2013\00a0\00a0"; font-size: 1.05rem; line-height: 1.45; color: #444; }
+  .steps li { margin: 0 0 .6rem; }
+  .steps li::marker { color: #999; }
+  .page .back {
+    display: inline-block; margin-bottom: .8rem;
+    font-size: .9rem; color: #666; text-decoration: none;
+  }
+  .page .back:hover { color: #1a1a1a; }
+</style>
+{% endblock %}
+{% block heading %}{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('intro') }}">&larr; Enoughy</a>
+<h2>Install on the child's computer</h2>
+{% if not on_windows %}
+<p class="elsewhere">This does not look like a Windows computer. Open <strong>enoughy.com/install</strong> on the child's Windows PC.</p>
+{% endif %}
+<p><a class="download" href="{{ installer_url }}">Download the installer</a></p>
+<ul class="steps">
+  <li>A blue box, "Windows protected your PC"? Click "More info", then "Run anyway".</li>
+  <li>Have the setup code from <a href="{{ url_for('parent_page') }}">your page</a> ready, on your phone for example.</li>
+  <li>Pick the child's own Windows account, not yours.</li>
+  <li>At the end, restart and log in as the child.</li>
+</ul>
+<p>More in the <a href="{{ url_for('manual') }}#installer">manual</a>.</p>
+{% endblock %}

@@ -86,7 +86,7 @@
     <ol class="steps">
       <li><span class="term">Create an account</span><a href="{{ url_for('register_form') }}">Register</a> with a login and a password; this makes your family.</li>
       <li><span class="term">Add a child</span>On <a href="{{ url_for('parent_page') }}">your page</a>, type the child's name (or nickname); it shows a setup code.</li>
-      <li><span class="term">Install on the child's computer</span>On the child's PC, open <a href="{{ url_for('install') }}">enoughy.com/install</a>, run the installer and type the setup code. For a second child, run it again with that child's code and pick their account.</li>
+      <li><span class="term">Install on the child's computer</span>On the child's PC, open <a href="{{ url_for('install') }}">enoughy.com/install</a>, run the installer and type the setup code. The child needs their own Windows account there (<a href="#child-account">how to make one</a>). For a second child, run it again with that child's code and pick their account.</li>
       <li><span class="term">Set the limit</span>Restart the child's PC and log in to the child's Windows account. Within 2 minutes the child's time is on your dashboard, once you <a href="{{ url_for('login_form') }}">log in</a> to enoughy.com, and you can change the daily limit and the hours there.</li>
     </ol>
     <p>These steps are for dashboard mode. For <a href="#offline">offline mode</a>, step 3 alone is enough.</p>
@@ -106,7 +106,7 @@
     <p>Windows may first show a blue box, "Windows protected your PC". It does that for any program that is new and not yet widely installed. Click "More info", check that the publisher is "Open Source Developer Peter Franek", and then click "Run anyway".</p>
     <p>The installer asks four things.</p>
     <ul class="points">
-      <li><span class="term">Which account is the child's</span>The limit is for this one Windows account; the other accounts on the computer stay free. An ordinary local account is enough, no Microsoft account is needed.</li>
+      <li id="child-account"><span class="term">Which account is the child's</span>The limit is for this one Windows account; the other accounts on the computer stay free, so the child needs one that nobody else uses. An ordinary local account is enough, no Microsoft account is needed. To make one before you run the installer: Windows Settings, Accounts, Other users (on Windows 10: Family &amp; other users), Add account, then "I don't have this person's sign-in information" and "Add a user without a Microsoft account".</li>
       <li><span class="term">Who is the administrator</span>A child who is an administrator can switch the limit off, so the installer offers to make the child's account a standard user. If it is the only account on the computer, the installer first creates an administrator account named <code>parent</code>, with a password you choose. Write it down: Windows asks for it whenever something needs an administrator.</li>
       <li><span class="term">The setup code</span>The six digits from <a href="{{ url_for('parent_page') }}">your page</a>, good for an hour.
         <img class="shot" style="margin-top: .7rem" src="/static/setup-code.png" width="400" height="352" alt="Your page with one child, peter, and the setup code 483920 for his computer."></li>
@@ -154,7 +154,7 @@
   <div class="section" id="settings">
     <h3>Settings</h3>
     <p>One page per child, behind the word "Settings" on the dashboard, with a box for each of <a href="#rules">the rules</a>. The weekday exceptions fold open; a box left empty there means the general value.</p>
-    <p>"Save" sends the change to the child's computer at its next report. If the child is using it, the dashboard shows the new rules in force after a minute or two; otherwise when the computer is next turned on. Until then it says "new ones waiting". What it shows as in force is always what the computer itself reports.</p>
+    <p>"Save" sends the change to the child's computer at its next report. If the child is using it, the dashboard shows the new rules in force after a minute or two; otherwise when the computer is next turned on. Until then it says that the new ones are not yet on the computer. What it shows as in force is always what the computer itself reports.</p>
     <p>The computer may also reject a change, for example a night that starts less than an hour after the day. The dashboard then says that the PC refused it, and the old rules stay.</p>
   </div>
 
@@ -212,7 +212,7 @@
   <div class="section" id="account">
     <h3>Your account</h3>
     <ul class="points">
-      <li><span class="term">Login and password</span>There is no email, so there is no password recovery. Use a password manager or write the password down. If it is lost all the same, <a href="https://pfranek.net">write to me</a>.</li>
+      <li><span class="term">Login and password</span>There is no email, so there is no password recovery. Use a password manager or write the password down. If it is lost all the same, <a href="{{ contact_link }}">write to me</a>.</li>
       <li><span class="term">Staying logged in</span>A browser stays logged in for 90 days, or until "Log off" on your page. If you register or log in while in the child's Windows account, log off before you leave: whoever is at that browser can grant time.</li>
       <li><span class="term">Two parents</span>For now both use the same login.</li>
     </ul>
@@ -262,7 +262,7 @@
   <div class="section" id="problems">
     <h3>Problems and contributing</h3>
     <ul class="points">
-      <li><span class="term">Something does not work</span><a href="https://pfranek.net">Write to me</a>. Say what you did, what you expected and what happened. Enoughy is made by one person in spare time, so an answer can take a few days.</li>
+      <li><span class="term">Something does not work</span><a href="{{ contact_link }}">Write to me</a>. Say what you did, what you expected and what happened. Enoughy is made by one person in spare time, so an answer can take a few days.</li>
       <li><span class="term">Ideas and wishes</span>The same way. I read all of them and promise none.</li>
       <li><span class="term">For programmers</span>The code is on <a href="https://github.com/franp9am/enoughy">GitHub</a>. Bugs can also go to the <a href="https://github.com/franp9am/enoughy/issues">issues</a> there, and pull requests are welcome; for a bigger change, write first.</li>
     </ul>

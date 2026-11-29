@@ -10,6 +10,8 @@
     border: 1px solid #ccc; background: #fff; color: #1a1a1a;
     font-size: 1rem; font-family: inherit;
   }
+  .login-form .show { display: flex; align-items: center; gap: .4rem; font-size: .9rem; color: #555; }
+  .login-form .show input { margin: 0; }
   .login-form input:focus { outline: none; border-color: #888; }
   .login-form button {
     justify-self: end; padding: .55rem 1.4rem; border-radius: 6px;
@@ -24,9 +26,10 @@
 {% block content %}
 <div class="card plain">
   <div class="section">
-    <form class="login-form" method="post" action="{{ url_for('login') }}">
-      <input type="text" name="login" placeholder="Login" autocomplete="username" autofocus required>
+    <form class="login-form" method="post" action="{{ url_for('login') }}" onsubmit="this.password.type = 'password'">
+      <input type="text" name="login" placeholder="Login" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" autofocus required>
       <input type="password" name="password" placeholder="Password" autocomplete="current-password" required>
+      <label class="show"><input type="checkbox" onchange="this.form.password.type = this.checked ? 'text' : 'password'"> Show password</label>
       <input type="hidden" name="next" value="{{ next }}">
       {% if error %}<p class="error">{{ error }}</p>{% endif %}
       <button type="submit">Sign in</button>
