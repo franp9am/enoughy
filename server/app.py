@@ -312,6 +312,7 @@ def setup(request: SetupRequest) -> SetupResponse:
     return SetupResponse(token=child["token"], secret=secret)
 
 
+@app.head("/install")
 @app.get("/install")
 def install() -> RedirectResponse:
     """The address a parent types on the child's computer; follows every release."""
@@ -342,6 +343,7 @@ def favicon() -> FileResponse:
     return FileResponse(Path(__file__).parent / "static" / "favicon.ico")
 
 
+@app.head("/health")
 @app.get("/health")
 def health() -> dict[str, str]:
     connection = db.connect()
@@ -358,6 +360,7 @@ def parent_if_logged_in(request: Request) -> Parent | None:
         return None
 
 
+@app.head("/")
 @app.get("/")
 def index(request: Request, child_id: int | None = None) -> Response:
     """The dashboard for a parent; anyone else sees what enoughy is, right here.
@@ -399,30 +402,35 @@ def index(request: Request, child_id: int | None = None) -> Response:
     )
 
 
+@app.head("/intro")
 @app.get("/intro")
 def intro(request: Request) -> HTMLResponse:
     """The front page: a drawing, six lines and the links to the three pages behind it."""
     return templates.TemplateResponse(request, "landing.html", {"parent": parent_if_logged_in(request)})
 
 
+@app.head("/cs")
 @app.get("/cs")
 def intro_cs(request: Request) -> HTMLResponse:
     """The front page in Czech, where enoughy.cz leads; the pages behind it are English."""
     return templates.TemplateResponse(request, "landing_cs.html", {"parent": parent_if_logged_in(request)})
 
 
+@app.head("/how")
 @app.get("/how")
 def how(request: Request) -> HTMLResponse:
     """What enoughy does, the long version of the landing page's first line."""
     return templates.TemplateResponse(request, "how.html", {"parent": parent_if_logged_in(request)})
 
 
+@app.head("/why")
 @app.get("/why")
 def why(request: Request) -> HTMLResponse:
     """Why this one and not Family Safety, the long version of the second line."""
     return templates.TemplateResponse(request, "why.html", {"parent": parent_if_logged_in(request)})
 
 
+@app.head("/manual")
 @app.get("/manual")
 def manual(request: Request) -> HTMLResponse:
     """The parent's manual: the four steps of the setup first, then every part in detail."""

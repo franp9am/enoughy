@@ -7,9 +7,6 @@
 * monitor: drop the rule that the window is at least an hour, in
   `is_hours_window`; the page's own check, night after day, is enough. Until
   the release a shorter window comes back refused.
-* server: HEAD on the public pages returns 405, and link previews and uptime
-  checkers send it. Add it route by route, not by a middleware: `/logout` is a
-  GET that deletes the session.
 * server: a parent changes their own password on the page; until then
   `set_password.py` by the maintainer.
 * server: a second parent joins the family by an invite link from the first
