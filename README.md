@@ -1,7 +1,7 @@
 # Screen time limit for a child's Windows PC
 
 A daily screen-time limit, a range of allowed hours, and a way to grant extra time.
-No cloud account. Two modes: dashboard mode, with a web page for the parent, or
+No Microsoft account. Two modes: dashboard mode, with a web page for the parent, or
 offline mode, where nothing leaves the child's machine.
 
 Simpler to set up than Microsoft Family Safety, simple rules -- no kid surveillance.
@@ -16,8 +16,9 @@ Simpler to set up than Microsoft Family Safety, simple rules -- no kid surveilla
    a reinstall shows the values in force. The child's account must not be an
    administrator: when it is, the installer offers to make it a standard user, and on
    a machine where it is the only account it first creates an administrator account
-   named `parent` for you, with a password you choose. Run it again and pick another
-   account to add a second child.
+   named `parent` for you, with a password you choose. Time on any other account is not
+   counted, so every other account on the computer needs a password the child does not
+   know. Run the installer again and pick another account to add a second child.
 2. Reboot. The monitor runs from boot, the widget with the time left appears when the
    child logs in.
 

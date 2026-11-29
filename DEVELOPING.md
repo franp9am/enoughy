@@ -143,11 +143,11 @@ enoughy-backup.timer`; `systemctl list-timers enoughy-backup` shows the next run
 stop enoughy`, copying the file over `server/data/enoughy.sqlite` and starting it
 again.
 
-The dashboard lists the children whose machine has synced at least once. `/codes`
-makes offline extra-time codes with the same signing as `parent/extra_time.html`, under
+The dashboard lists every child; one whose machine has never synced has only a message
+saying what to do. `/codes` makes offline extra-time codes with the same signing as `parent/extra_time.html`, under
 the child's `secret`, random and made with the child. The install must hold that same
-key in `secret.txt`: the setup code will put it there; until then by hand, and a child
-from before the column has it copied the other way, from the install into the row.
+key in `secret.txt`: the setup code puts it there, and a child from before the column
+gets its secret with the setup code, or has it copied from the install into the row.
 
 The server stays compatible with every monitor version still installed: it accepts an
 old report and sends back only what that version understands.
