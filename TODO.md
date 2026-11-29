@@ -17,8 +17,6 @@
 * server and monitor: a "No night today" button on the dashboard, sent through
   the sync like a grant and pinned to the parent's date, so one delivered after
   midnight expires. Monitor release and server deploy go together.
-* server: HSTS header, one line in nginx, outside the repo. Start with a day
-  (`max-age=86400`) and raise it to a year later, since browsers remember it.
 * monitor: a window whose night starts before its day starts, `["5:00", "1:00"]`,
   is a day that runs past midnight. The daily limit still resets at 0:00.
 * installer: take one child off a machine that has several; the uninstaller is
