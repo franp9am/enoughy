@@ -34,10 +34,9 @@ def anna(client):
     return client
 
 
-def test_the_dashboard_lists_only_children_that_have_synced(anna):
+def test_the_dashboard_lists_every_child_synced_or_not(anna):
     page = anna.get("/").text
-    assert "Tom" in page
-    assert "Elias" not in page
+    assert "Tom" in page and "Elias" in page
 
 
 def test_the_codes_page_lists_every_child(anna):

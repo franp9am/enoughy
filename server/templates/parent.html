@@ -7,6 +7,7 @@
   .setup { margin: 0; font-size: .9rem; color: #555; }
   .setup code { font-size: 1.3rem; letter-spacing: .15em; color: #1a1a1a; user-select: all; }
   .setup form { display: inline; }
+  .setup p { margin: .5rem 0 0; }
   .setup button {
     padding: .2rem .7rem; border-radius: 6px; border: 1px solid #ccc; cursor: pointer;
     background: #fff; color: #444; font-size: .85rem; font-family: inherit;
@@ -72,6 +73,9 @@
         <button type="submit">Setup code</button>
       </form>
       for {{ child.name }}'s computer, good for {{ lifetime_hours }} hour{{ 's' if lifetime_hours != 1 }}.
+      {% if not child.synced %}
+      <p>Already used the code? Restart that computer and log in to {{ child.name }}'s Windows account.</p>
+      {% endif %}
       {% endif %}
     </div>
     <form class="remove" method="post" action="{{ url_for('delete_child') }}"

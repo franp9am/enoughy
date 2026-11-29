@@ -27,7 +27,7 @@ from auth import (
 )
 from children import (
     SETUP_CODE_LIFETIME, children_in_family, children_with_codes, extra_time_code,
-    make_setup_code, require_child_in_family, synced_children,
+    make_setup_code, require_child_in_family,
 )
 from views import (
     DISPLAY_TIMEZONE, child_reported_settings, csv_download, export_filename,
@@ -371,7 +371,7 @@ def index(request: Request, child_id: int | None = None) -> Response:
             return RedirectResponse("/login", status_code=303)
         return templates.TemplateResponse(request, "landing.html", {"parent": None})
     connection = db.connect()
-    children = synced_children(connection, parent.family_id)
+    children = children_in_family(connection, parent.family_id, datetime.now(timezone.utc))
     selected_child = next(
         (child for child in children if child["id"] == child_id),
         children[0] if children else None,

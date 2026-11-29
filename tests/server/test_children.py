@@ -50,11 +50,28 @@ def test_adding_a_child_needs_a_login(client):
     assert answer.headers["location"] == "/login"
 
 
-def test_a_new_child_is_on_the_parent_page_not_the_dashboard(anna_logged_in):
-    anna_logged_in.post("/children", data={"name": "Tom"})
-    dashboard = anna_logged_in.get("/").text
-    assert "Tom" not in dashboard  # nothing has synced for him yet
-    assert "Tom" in anna_logged_in.get("/parent").text
+def test_until_the_first_sync_both_pages_say_what_to_do_next(anna_logged_in):
+    anna_logged_in.post("/children", data={"name": "Ann"})
+    page = anna_logged_in.post("/children", data={"name": "Tom"}).text
+    assert "Already used the code?" not in page  # both codes are still good
+    anna_logged_in.post("/api/setup", json={"code": re.findall(r"<code>(\d{6})</code>", page)[1]})
+    tom = db.connect().execute("SELECT id, token FROM children WHERE name = 'Tom'").fetchone()
+    dashboard = f"/?child_id={tom['id']}"
+    assert "Waiting for Tom's computer" in anna_logged_in.get(dashboard).text
+    assert "Grant extra time" not in anna_logged_in.get(dashboard).text
+    assert "log in to Tom's Windows account" in anna_logged_in.get("/parent").text
+
+    report = {"date": "2026-10-12", "time_spent_sec": 600, "carryover_sec": 0, "granted_sec": 0,
+              "remaining_sec": 3000, "last_tick": None, "applied_grant_ids": []}
+    anna_logged_in.post("/api/sync", json=report, headers={"Authorization": f"Bearer {tom['token']}"})
+    page = anna_logged_in.get(dashboard).text
+    assert "Waiting for Tom's computer" not in page and "Grant extra time" in page
+    assert "Waiting for Ann's computer" in anna_logged_in.get("/").text  # she has not synced
+    assert "Already used the code?" not in anna_logged_in.get("/parent").text
+
+
+def test_a_dashboard_without_children_leads_to_the_parent_page(anna_logged_in):
+    assert "No children yet" in anna_logged_in.get("/").text
 
 
 def test_a_removed_child_is_gone_with_their_history_and_their_monitor_is_refused(anna_logged_in):

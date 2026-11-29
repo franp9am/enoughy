@@ -43,7 +43,9 @@
   .status th { text-align: left; font-weight: 400; color: #888; }
   .status td { text-align: right; }
   .status tr:last-child th, .status tr:last-child td { border-bottom: none; }
-  .never { margin: 0; font-size: .9rem; color: #888; }
+  .never { margin: 0; font-size: .9rem; line-height: 1.5; color: #555; }
+  .never + .never { margin-top: .6rem; color: #888; }
+  .never a { color: inherit; }
   .status .waiting {
     display: block; margin-top: .2rem; font-size: .82rem;
     color: #a3170c;
@@ -82,6 +84,15 @@
     </nav>
 
     <div class="card">
+      {% if not last_seen %}
+      <div class="section">
+        <h2>Waiting for {{ selected_child.name }}'s computer</h2>
+        <p class="never">After the installation, restart the computer and log in to {{ selected_child.name }}'s
+          Windows account, with the internet on. Within 2 minutes {{ selected_child.name }}'s time appears here,
+          and you can grant extra time and change the limits.</p>
+        <p class="never">Not installed yet? The setup code is on <a href="{{ url_for('parent_page') }}">your page</a>.</p>
+      </div>
+      {% else %}
       <div class="section">
         <h2>Grant extra time</h2>
         <form class="grant-form" method="post" action="{{ url_for('create_grant') }}">
@@ -109,7 +120,6 @@
 
       <div class="section">
         <h2>Status</h2>
-        {% if last_seen %}
         <table class="status">
           <tr>
             <th>Time remaining</th>
@@ -133,9 +143,6 @@
           </tr>
           {% endif %}
         </table>
-        {% else %}
-        <p class="never">Nothing has synced for this child yet.</p>
-        {% endif %}
       </div>
 
       <div class="section week">
@@ -164,9 +171,10 @@
           <a href="{{ url_for('export_screen_time').include_query_params(child_id=selected_child.id) }}">All screen time (CSV)</a>
         </div>
       </div>
+      {% endif %}
     </div>
     {% else %}
-    <p class="empty">No child's computer has synced yet. The setup code is on <a href="{{ url_for('parent_page') }}">your page</a>.</p>
+    <p class="empty">No children yet. Add the first one on <a href="{{ url_for('parent_page') }}">your page</a>.</p>
     {% endif %}
 {% endblock %}
 {% block script %}

@@ -18,10 +18,13 @@ SETUP_CODE_LIFETIME = timedelta(hours=1)
 
 def children_in_family(connection: sqlite3.Connection, family_id: int, now: datetime) -> list[dict]:
     """Each child with its setup code and the local time the code is good
-    until, both None once it is used or past its lifetime."""
+    until, both None once it is used or past its lifetime; and whether its
+    machine has reported at least once."""
     lifetime_ago = (now - SETUP_CODE_LIFETIME).isoformat(timespec="seconds")
     rows = connection.execute(
-        """SELECT children.id, name, code, created_at FROM children
+        """SELECT children.id, name, code, created_at,
+                  EXISTS (SELECT 1 FROM status WHERE status.child_id = children.id) AS synced
+           FROM children
            LEFT JOIN setup_codes ON child_id = children.id AND created_at > :lifetime_ago
            WHERE family_id = :family_id ORDER BY children.id""",
         {"family_id": family_id, "lifetime_ago": lifetime_ago},
@@ -34,6 +37,7 @@ def children_in_family(connection: sqlite3.Connection, family_id: int, now: date
             "good_until": row["code"] and formatted_local_time(
                 (datetime.fromisoformat(row["created_at"]) + SETUP_CODE_LIFETIME).isoformat()
             ),
+            "synced": row["synced"],
         }
         for row in rows
     ]
@@ -55,15 +59,6 @@ def make_setup_code(connection: sqlite3.Connection, child_id: int, now: datetime
                 return code
             except sqlite3.IntegrityError:
                 continue
-
-
-def synced_children(connection: sqlite3.Connection, family_id: int) -> list[sqlite3.Row]:
-    """The children the dashboard is about: those whose machine has reported at least once."""
-    return connection.execute(
-        "SELECT id, name FROM children WHERE family_id = :family_id"
-        " AND EXISTS (SELECT 1 FROM status WHERE status.child_id = children.id) ORDER BY id",
-        {"family_id": family_id},
-    ).fetchall()
 
 
 def children_with_codes(connection: sqlite3.Connection, family_id: int) -> list[sqlite3.Row]:
