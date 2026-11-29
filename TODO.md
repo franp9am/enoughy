@@ -7,9 +7,6 @@
 * monitor: drop the rule that the window is at least an hour, in
   `is_hours_window`; the page's own check, night after day, is enough. Until
   the release a shorter window comes back refused.
-* server: Open Graph tags on both front pages, so a shared link has a picture
-  and our own text: `og:title`, `og:description`, `og:url` and `og:image` (full
-  address; `server/static/hero.jpg` exists).
 * server: `noindex` on `/login`, `/register` and `/extra-time-codes`, as a meta
   tag, not in `robots.txt`: a crawler must be able to read it. `/login` and
   `/register` also need their own titles.

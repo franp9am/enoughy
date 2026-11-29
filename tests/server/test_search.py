@@ -48,3 +48,15 @@ def test_the_english_front_page_names_its_czech_twin(client):
 def test_seznam_finds_its_verification_on_both_front_pages(client):
     for page in ("/", "/cs"):
         assert '<meta name="seznam-wmt" content="x4923qLC1POfb4ICHV8jREj3U56fG9aG">' in client.get(page).text
+
+
+def test_a_shared_front_page_has_a_picture_and_its_own_words(client):
+    for page, address, title in (
+        ("/", "https://enoughy.com/", "Enoughy: a daily screen-time limit for a child's Windows PC"),
+        ("/cs", "https://enoughy.com/cs", "Enoughy: denní časový limit na dětském počítači s Windows"),
+    ):
+        text = client.get(page).text
+        assert f'<meta property="og:title" content="{title}">' in text
+        assert f'<meta property="og:url" content="{address}">' in text
+        assert '<meta property="og:image" content="https://enoughy.com/static/hero.jpg">' in text
+    assert '<meta property="og:description" content="Denní časový limit, ' in client.get("/cs").text

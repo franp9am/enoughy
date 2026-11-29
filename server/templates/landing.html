@@ -6,7 +6,12 @@
 {# The same front page in two languages: search engines show each to its own readers. #}
 <link rel="alternate" hreflang="en" href="https://enoughy.com/">
 <link rel="alternate" hreflang="cs" href="https://enoughy.com/cs">
-<link rel="alternate" hreflang="x-default" href="https://enoughy.com/">{% endblock %}
+<link rel="alternate" hreflang="x-default" href="https://enoughy.com/">
+{# what a shared link shows; the picture needs its full address #}
+<meta property="og:title" content="{{ self.title() }}">
+<meta property="og:description" content="{{ self.description() }}">
+<meta property="og:url" content="{{ self.canonical() }}">
+<meta property="og:image" content="https://enoughy.com/static/hero.jpg">{% endblock %}
 {% block style %}
 <style>
   /* one column as wide as the drawing, so no line of text runs past it */
