@@ -7,9 +7,6 @@
 * monitor: drop the rule that the window is at least an hour, in
   `is_hours_window`; the page's own check, night after day, is enough. Until
   the release a shorter window comes back refused.
-* server: `noindex` on `/login`, `/register` and `/extra-time-codes`, as a meta
-  tag, not in `robots.txt`: a crawler must be able to read it. `/login` and
-  `/register` also need their own titles.
 * server: HEAD on the public pages returns 405, and link previews and uptime
   checkers send it. Add it route by route, not by a middleware: `/logout` is a
   GET that deletes the session.

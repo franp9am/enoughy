@@ -60,3 +60,13 @@ def test_a_shared_front_page_has_a_picture_and_its_own_words(client):
         assert f'<meta property="og:url" content="{address}">' in text
         assert '<meta property="og:image" content="https://enoughy.com/static/hero.jpg">' in text
     assert '<meta property="og:description" content="Denní časový limit, ' in client.get("/cs").text
+
+
+def test_the_forms_and_the_code_page_are_kept_out_of_the_index(client):
+    noindex = '<meta name="robots" content="noindex">'
+    for page in ("/login", "/register", "/extra-time-codes"):
+        assert noindex in client.get(page).text
+    assert "<title>Parent login &middot; Enoughy</title>" in client.get("/login").text
+    assert "<title>Parent registration &middot; Enoughy</title>" in client.get("/register").text
+    for page in ("/", "/cs", "/how", "/why", "/manual"):
+        assert noindex not in client.get(page).text
