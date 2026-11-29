@@ -90,8 +90,8 @@ older marwin.pfranek.cz, which also answers as www, one certificate for all six:
 database `server/data/enoughy.sqlite`, the systemd unit `enoughy`, nginx proxying to
 port 8000 with rate limits, which are also all that stands between a guesser and
 `/login` or `/api/setup`. On top of the limits for every page, one address may post
-`/login` six times in a row and then once in ten seconds, `/register` five times and
-then once a minute; showing either form is not counted. A cookie belongs to one host name, so each name is its own
+`/login` six times in a row and then once in ten seconds, `/register` ten times and
+then once in ten seconds; showing either form is not counted. A cookie belongs to one host name, so each name is its own
 login. A deploy is `git pull` and `sudo systemctl restart enoughy`; the unit runs
 `uv run`, which installs a new dependency by itself. A new column goes into the live
 database by hand with `ALTER TABLE` before the restart, since `CREATE TABLE IF NOT
