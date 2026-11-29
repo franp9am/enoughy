@@ -79,6 +79,16 @@ def test_an_oversized_file_is_not_even_read(redeem_file):
     assert result["status"] == "file too large"
 
 
+def test_a_file_that_vanishes_before_its_size_is_read_is_no_code(redeem_file, monkeypatch):
+    redeem_file.write_text(code())
+
+    def vanished(path):
+        raise FileNotFoundError(path)
+
+    monkeypatch.setattr(monitor.os.path, "getsize", vanished)
+    assert monitor.read_redeem_file(redeem_file, SECRET, TODAY)["redeem_code"] is None
+
+
 def test_a_malformed_code_is_rejected(redeem_file):
     assert handle(redeem_file, "600")["status"] == "invalid format"
     assert handle(redeem_file, "2026-09-14:60:abcd")["status"] == "invalid format"

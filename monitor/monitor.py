@@ -257,15 +257,16 @@ def read_redeem_file(redeem_file: Path, secret: bytes, today: datetime.date):
             "extra_time_sec": 0,
             "nonight": False,
         }
-    # prevent an attack with loading large files
-    if os.path.getsize(redeem_file) > MAX_REDEEM_FILE_BYTES:
-        return {
-            "status": "file too large",
-            "redeem_code": None,
-            "extra_time_sec": 0,
-            "nonight": False,
-        }
     try:
+        # prevent an attack with loading large files; in the try since the
+        # child can delete the file at any moment, and that must not skip the tick
+        if os.path.getsize(redeem_file) > MAX_REDEEM_FILE_BYTES:
+            return {
+                "status": "file too large",
+                "redeem_code": None,
+                "extra_time_sec": 0,
+                "nonight": False,
+            }
         with open(redeem_file) as f:
             redeem_content = f.read().strip()
     except Exception:
