@@ -480,7 +480,7 @@ begin
     Exit;
   end;
   if Http.Status = 401 then begin
-    MsgBox('The server does not know this code; it may be over an hour old. Make a new one on the page.', mbError, MB_OK);
+    MsgBox('The server does not know this code; it may be too old. Make a new one on the page.', mbError, MB_OK);
     Exit;
   end;
   if Http.Status <> 200 then begin

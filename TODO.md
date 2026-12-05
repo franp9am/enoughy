@@ -14,11 +14,6 @@
   `set_password.py` by the maintainer.
 * server: a second parent joins the family by an invite link from the first
   parent's page.
-* installer: the message for a refused setup code says "it may be over an hour
-  old"; since the server keeps a code for a day, "over a day old". And a 503
-  from `/api/setup` is the server pausing setup after too many wrong codes:
-  say "Too many wrong codes today, try again tomorrow" instead of the bare
-  status. Next installer release (`installer.iss`, `FetchCredentials`).
 
 ## Later
 
