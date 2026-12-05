@@ -80,6 +80,15 @@ LOGIN_FIRST_HOST = "marwin.pfranek.cz"
 REGISTRATIONS_PER_DAY = 1000
 registered_at: deque[datetime] = deque()
 
+# The same breaker for setup codes. A code is six digits and good for a day,
+# and nginx's one request a second per address is 86,400 guesses a day from
+# each; past this many wrong codes in a day, across all addresses, the server
+# trades none, the right ones included, until the oldest wrong one is a day old.
+# Fifty is far more than parents mistype in a day, and leaves a guesser one
+# chance in twenty thousand per code that is pending. A restart forgets them.
+SETUP_FAILURES_PER_DAY = 50
+failed_setups_at: deque[datetime] = deque()
+
 # What the server prints goes to the journal under systemd, read with
 # `journalctl -u enoughy`; the journal adds the time. Only what is rare and
 # worth a look is logged here: a login, a child set up, a change answered,
@@ -297,7 +306,9 @@ def setup(request: SetupRequest) -> SetupResponse:
     lifetime is as unknown as a wrong one. A child from before secrets gets one here,
     since the installer is about to write what the server says. The code is
     the only credential, and what keeps it from being guessed is the rate
-    limit in front of the server."""
+    limit in front of the server and the day's budget of wrong codes."""
+    if setups_paused():
+        raise HTTPException(status_code=503, detail="setup is paused, try again tomorrow")
     lifetime_ago = (datetime.now(timezone.utc) - SETUP_CODE_LIFETIME).isoformat(timespec="seconds")
     connection = db.connect()
     with connection:
@@ -316,9 +327,19 @@ def setup(request: SetupRequest) -> SetupResponse:
     connection.close()
     if child is None:
         log.warning("setup with an unknown or expired code")
+        failed_setups_at.append(datetime.now(timezone.utc))
+        if setups_paused():
+            log.warning(f"{SETUP_FAILURES_PER_DAY} wrong setup codes within a day, setup paused")
         raise HTTPException(status_code=401, detail="unknown or expired code")
     log.info(f"child {child['id']} set up")
     return SetupResponse(token=child["token"], secret=secret)
+
+
+def setups_paused() -> bool:
+    day_ago = datetime.now(timezone.utc) - timedelta(days=1)
+    while failed_setups_at and failed_setups_at[0] < day_ago:
+        failed_setups_at.popleft()
+    return len(failed_setups_at) >= SETUP_FAILURES_PER_DAY
 
 
 @app.head("/install")
@@ -453,7 +474,7 @@ def why(request: Request) -> HTMLResponse:
 @app.head("/manual")
 @app.get("/manual")
 def manual(request: Request) -> HTMLResponse:
-    """The parent's manual: the four steps of the setup first, then every part in detail."""
+    """The parent's manual: the five steps of the setup first, then every part in detail."""
     return templates.TemplateResponse(request, "manual.html", {"parent": parent_if_logged_in(request)})
 
 

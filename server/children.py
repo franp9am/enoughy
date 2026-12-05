@@ -10,8 +10,11 @@ from fastapi import HTTPException
 
 # A setup code, the six digits the installer trades for a child's token and
 # secret, lasts this long after the page shows it: from the page to the
-# child's computer, with the download and the account pages in between.
-SETUP_CODE_LIFETIME = timedelta(hours=1)
+# child's computer, with the download and the account pages in between, and
+# for a parent who registers at work and installs in the evening. An hour
+# was too short for some. The guessing that a longer life invites is held
+# off by SETUP_FAILURES_PER_DAY in app.py.
+SETUP_CODE_LIFETIME = timedelta(hours=24)
 
 
 def children_in_family(connection: sqlite3.Connection, family_id: int, now: datetime) -> list[dict]:

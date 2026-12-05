@@ -102,6 +102,7 @@
           <p><strong>{{ selected_child.name }}'s computer is set up.</strong> Good to know:</p>
           <ul>
             <li>To change the daily limit or the night, click <a href="{{ settings_address }}">Settings</a> below.</li>
+            <li>Extra time can be negative: -30 takes half an hour away.</li>
             <li>Time counts while {{ selected_child.name }} is logged in and the screen is unlocked.</li>
             <li>When the time is up or the night begins, the computer says so and shuts down three minutes later.</li>
             <li>It reports here every minute while {{ selected_child.name }} is logged in, and not at all otherwise.</li>
@@ -151,7 +152,7 @@
           <li>
             <span class="amount">{% if grant.minutes > 0 %}+{% endif %}{{ grant.minutes }} min</span>
             <span class="by">by {{ grant.granted_by }}</span>
-            <span class="created">{{ grant.created }}</span>
+            <span class="created"><time datetime="{{ grant.created_utc }}">{{ grant.created }}</time></span>
           </li>
           {% endfor %}
         </ul>
@@ -167,7 +168,7 @@
           </tr>
           <tr>
             <th>Last seen</th>
-            <td>{{ last_seen.synced }}</td>
+            <td><time datetime="{{ last_seen.synced_utc }}">{{ last_seen.synced }}</time></td>
           </tr>
           {% if settings %}
           <tr>
@@ -223,6 +224,15 @@
 {% endblock %}
 {% block script %}
   <script>
+    // The server knows no time zone of the parent's, the browser does. Written
+    // as the server writes Prague's time, which stays for a browser without scripts.
+    const two = number => String(number).padStart(2, "0");
+    document.querySelectorAll("time").forEach(time => {
+      const at = new Date(time.dateTime);
+      if (isNaN(at)) return;  // no stamp to go by: the server's own text stays
+      time.textContent = `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())} `
+        + `${two(at.getHours())}:${two(at.getMinutes())}`;
+    });
     setInterval(() => {
       if (!document.querySelector("input:focus")) location.reload();
     }, 60000);

@@ -25,6 +25,7 @@ def client(tmp_path, monkeypatch):
     db.create_schema()
     monkeypatch.setattr(app, "today", lambda: date(2026, 10, 12))  # the day the tests' monitors report
     app.registered_at.clear()  # the day's count of new parents is the server's, not the database's
+    app.failed_setups_at.clear()  # and so is the day's count of wrong setup codes
     # https, or the client would drop the session cookie, which is marked Secure
     return TestClient(app.app, base_url="https://testserver")
 

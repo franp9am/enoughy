@@ -29,7 +29,7 @@ def test_the_czech_front_page_is_czech_and_its_own_address(client):
     answer = client.get("/cs")
     assert answer.status_code == 200
     assert '<html lang="cs">' in answer.text
-    assert "Časový limit na PC vašeho dítěte." in answer.text
+    assert "Časový limit na Windows PC vašeho dítěte." in answer.text
     assert 'href="https://testserver/install">enoughy.com/install' in answer.text  # the setup steps
     assert 'href="https://testserver/register">Registrovat' in answer.text
     assert '<link rel="canonical" href="https://enoughy.com/cs">' in answer.text

@@ -59,3 +59,25 @@ def test_a_code_older_than_its_lifetime_is_unknown(anna_logged_in):
     code_made("123456", age=app.SETUP_CODE_LIFETIME + timedelta(seconds=1))
     assert anna_logged_in.post("/api/setup", json={"code": "123456"}).status_code == 401
 
+
+def test_a_code_from_this_morning_works_in_the_evening(anna_logged_in):
+    anna_logged_in.post("/children", data={"name": "Tom"})
+    code_made("123456", age=timedelta(hours=23))
+    assert anna_logged_in.post("/api/setup", json={"code": "123456"}).status_code == 200
+
+
+def test_past_the_days_wrong_codes_setup_pauses_for_the_right_one_too(anna_logged_in):
+    anna_logged_in.post("/children", data={"name": "Tom"})
+    code_made("123456")
+    for guess in range(app.SETUP_FAILURES_PER_DAY):
+        assert anna_logged_in.post("/api/setup", json={"code": f"{guess:06}"}).status_code == 401
+    assert anna_logged_in.post("/api/setup", json={"code": "123456"}).status_code == 503
+
+
+def test_wrong_codes_a_day_old_no_longer_count(anna_logged_in):
+    anna_logged_in.post("/children", data={"name": "Tom"})
+    code_made("123456")
+    yesterday = datetime.now(timezone.utc) - timedelta(days=1, seconds=1)
+    app.failed_setups_at.extend([yesterday] * app.SETUP_FAILURES_PER_DAY)
+    assert anna_logged_in.post("/api/setup", json={"code": "123456"}).status_code == 200
+

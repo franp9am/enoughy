@@ -12,7 +12,7 @@
 {% block style %}
 {{ super() }}
 <style>
-  /* the manual's four setup steps, in Czech, since the manual is not */
+  /* the manual's five setup steps, in Czech, since the manual is not */
   /* heading and text as the manual's sections have them */
   .start { margin: 2.2rem 0 1rem; font-family: Georgia, 'Times New Roman', serif; font-weight: 400; font-size: 1.45rem; color: #1a1a1a; }
   .steps { margin: 0; padding: 0 0 0 1.4rem; font-size: .95rem; line-height: 1.55; color: #555; }
@@ -27,7 +27,7 @@
 {% block content %}
 <div class="hero">
   <p class="name">Enoughy</p>
-  <p class="tagline">Časový limit na PC vašeho dítěte.</p>
+  <p class="tagline">Časový limit na Windows PC vašeho dítěte.</p>
   <img src="/static/hero.jpg" alt="Kluk se mračí u počítače, na kterém svítí Enoughy a který se vypíná, a rodič ho s hrnkem pozoruje ze dveří.">
   <p class="intro">Nastavíte časové limity, počítač je pohlídá.</p>
   {% if not parent %}
@@ -47,7 +47,7 @@
 <ol class="steps">
   <li><a href="{{ url_for('register_form') }}">Zaregistrujte se</a> jménem a heslem.</li>
   <li>Přidejte dítě, dostanete instalační kód.</li>
-  <li>Dítě potřebuje na počítači vlastní účet Windows, ne společný s vámi.</li>
+  <li>Dítě potřebuje na počítači vlastní účet Windows, ne společný s vámi. Většina dětí ho už má, pak tento krok přeskočte.</li>
   <li>Na počítači dítěte otevřete <a href="{{ url_for('install') }}">enoughy.com/install</a>, spusťte instalátor a zadejte kód. Pokud Windows ukáže „Systém Windows ochránil váš počítač“, klikněte na „Další informace“ a „Přesto spustit“.</li>
   <li>Po první synchronizaci uvidíte dítě na <a href="{{ url_for('index') }}">enoughy.com</a> a nastavíte mu denní limit a hodiny.</li>
 </ol>

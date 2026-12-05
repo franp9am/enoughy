@@ -75,7 +75,7 @@ def test_the_setup_code_s_end_is_in_utc_for_the_browser_to_turn_local(anna_logge
     page = anna_logged_in.post("/children", data={"name": "Tom"}).text
     end = re.search(r'<time datetime="([^"]+)">(\d\d:\d\d) UTC</time>', page)
     created = db.connect().execute("SELECT created_at FROM setup_codes").fetchone()["created_at"]
-    assert datetime.fromisoformat(end[1]) - datetime.fromisoformat(created) == timedelta(hours=1)
+    assert datetime.fromisoformat(end[1]) - datetime.fromisoformat(created) == timedelta(hours=24)
     assert end[1].endswith("+00:00") and end[1][11:16] == end[2]
 
 

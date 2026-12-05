@@ -112,3 +112,10 @@ def test_a_long_entry_is_cut_and_its_line_breaks_are_marked(report, caplog):
     forged, long = events_printed(caplog)
     assert forged == "child 1 event: crash\n    | INFO app: parent 5 logged in"
     assert long == "child 1 event: " + "x" * 4000
+
+
+def test_the_dashboard_gives_the_browser_the_last_sync_in_utc_to_turn_local(report, anna_logged_in):
+    report()
+    synced = db.connect().execute("SELECT updated_at FROM status").fetchone()["updated_at"]
+    assert synced.endswith("+00:00")
+    assert f'<time datetime="{synced}">' in anna_logged_in.get("/").text

@@ -24,12 +24,14 @@ DISPLAY_TIMEZONE = ZoneInfo("Europe/Prague")
 class GrantView:
     minutes: int
     created: str
+    created_utc: str  # as stored, for the browser to show in the parent's own time
     granted_by: str
 
 
 @dataclass
 class LastSeenView:
     synced: str
+    synced_utc: str  # as stored, for the browser to show in the parent's own time
     remaining: str
 
 
@@ -255,6 +257,7 @@ def last_seen(connection: sqlite3.Connection, child_id: int) -> LastSeenView | N
         return None
     return LastSeenView(
         synced=formatted_local_time(row["updated_at"]),
+        synced_utc=row["updated_at"],
         remaining=duration_in_words(row["remaining_sec"]),
     )
 
@@ -282,6 +285,7 @@ def pending_grants(connection: sqlite3.Connection, child_id: int) -> list[GrantV
         GrantView(
             minutes=row["seconds"] // 60,
             created=formatted_local_time(row["created_at"]),
+            created_utc=row["created_at"],
             granted_by=row["login"],
         )
         for row in rows

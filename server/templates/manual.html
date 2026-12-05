@@ -86,10 +86,11 @@
     <ol class="steps">
       <li><span class="term">Create an account</span><a href="{{ url_for('register_form') }}">Register</a> with a login and a password; this makes your family.</li>
       <li><span class="term">Add a child</span>On <a href="{{ url_for('parent_page') }}">your page</a>, type the child's name (or nickname); it shows a setup code.</li>
-      <li><span class="term">Install on the child's computer</span>On the child's PC, open <a href="{{ url_for('install') }}">enoughy.com/install</a>, run the installer and type the setup code. The child needs their own Windows account there (<a href="#child-account">how to make one</a>). For a second child, run it again with that child's code and pick their account.</li>
+      <li><span class="term">Give the child their own Windows account</span>The child needs a Windows account on the computer that nobody else uses, not one shared with you. Most children already have one, and then there is nothing to do here; if not, see <a href="#child-account">how to make one</a>.</li>
+      <li><span class="term">Install on the child's computer</span>On the child's PC, open <a href="{{ url_for('install') }}">enoughy.com/install</a>, run the installer and type the setup code. If Windows shows "Windows protected your PC", click "More info" and then "Run anyway". For a second child, run it again with that child's code and pick their account.</li>
       <li><span class="term">Set the limit</span>Restart the child's PC and log in to the child's Windows account. Within 2 minutes the child's time is on your dashboard, once you <a href="{{ url_for('login_form') }}">log in</a> to enoughy.com, and you can change the daily limit and the hours there.</li>
     </ol>
-    <p>These steps are for dashboard mode. For <a href="#offline">offline mode</a>, step 3 alone is enough.</p>
+    <p>These steps are for dashboard mode. For <a href="#offline">offline mode</a>, steps 3 and 4 are enough; the installer asks for no setup code there.</p>
   </div>
 
   <div class="section" id="modes">
@@ -108,7 +109,7 @@
     <ul class="points">
       <li id="child-account"><span class="term">Which account is the child's</span>The limit is for this one Windows account; the other accounts on the computer stay free, so the child needs one that nobody else uses. An ordinary local account is enough, no Microsoft account is needed. To make one before you run the installer: Windows Settings, Accounts, Other users (on Windows 10: Family &amp; other users), Add account, then "I don't have this person's sign-in information" and "Add a user without a Microsoft account".</li>
       <li><span class="term">Who is the administrator</span>A child who is an administrator can switch the limit off, so the installer offers to make the child's account a standard user. If it is the only account on the computer, the installer first creates an administrator account named <code>parent</code>, with a password you choose. Write it down: Windows asks for it whenever something needs an administrator.</li>
-      <li><span class="term">The setup code</span>The six digits from <a href="{{ url_for('parent_page') }}">your page</a>, good for an hour.
+      <li><span class="term">The setup code</span>The six digits from <a href="{{ url_for('parent_page') }}">your page</a>, good for a day.
         <img class="shot" style="margin-top: .7rem" src="/static/setup-code.png" width="400" height="352" alt="Your page with one child, peter, and the setup code 483920 for his computer."></li>
       <li><span class="term">The time limits</span>Minutes a day, when the day starts and when the night starts. All of it can be changed later.</li>
     </ul>
@@ -247,7 +248,7 @@
         The <a href="https://github.com/franp9am/enoughy#settings">README</a> describes it, and a change counts within a minute.</li>
       <li><span class="term">Updates</span>Automatic updates are off in offline mode: the computer stays as installed, and to update you run a newer installer. Power users can turn them on with the file under <a href="#updates">Updates</a>. The computer then downloads new versions from GitHub once a day, and still sends nothing about the child.</li>
     </ul>
-    <p>To move to dashboard mode later, go through <a href="#setup">the four steps</a>: the installer runs again, this time with a setup code.</p>
+    <p>To move to dashboard mode later, go through <a href="#setup">the five steps</a>: the installer runs again, this time with a setup code.</p>
   </div>
 
   <div class="section" id="pricing">
