@@ -25,6 +25,7 @@ class DailyStatus:
     granted_sec: int
     remaining_sec: int
     last_tick: Optional[str]
+    utc_offset_minutes: int  # how far this PC's clock is ahead of UTC
     settings: dict  # in force
     # {"id": <change id>, "taken": <bool>} for the last change the server delivered
     settings_change_outcome: Optional[dict] = None

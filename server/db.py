@@ -76,6 +76,8 @@ CREATE TABLE IF NOT EXISTS status (
     reported_settings TEXT,
     -- NULL from a monitor too old to say; added by hand to the live database
     monitor_version TEXT,
+    -- how far the child's clock is ahead of UTC; NULL and added the same way
+    utc_offset_minutes INTEGER,
     PRIMARY KEY (child_id, date)
 );
 """

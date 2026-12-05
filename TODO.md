@@ -22,16 +22,6 @@
   midnight expires. Monitor release and server deploy go together.
 * monitor: a window whose night starts before its day starts, `["5:00", "1:00"]`,
   is a day that runs past midnight. The daily limit still resets at 0:00.
-* server and monitor: the child's page in the time of the child's computer.
-  The dashboard's "Last seen" and waiting grants are in the time of the
-  parent's browser; the week's "today", the date on `/codes` and the exports
-  are still Prague's. The monitor sends how many minutes its clock is ahead of
-  UTC with each sync, the server keeps it in a new column of `status` and
-  shows that child's times and days by it, Prague's for a monitor too old to
-  say. An offset is no zone, it knows nothing of summer time: one that agrees
-  with Prague's at the sync can be taken for Prague's zone, so nothing changes
-  for a Czech family. The column goes into the live database before the
-  deploy, and the server must take syncs with and without the field.
 * installer: take one child off a machine that has several; the uninstaller is
   all or nothing.
 * monitor: rewrite in C#, as a Windows service with a signed installer.

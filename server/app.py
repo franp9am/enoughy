@@ -137,6 +137,8 @@ class SyncRequest(BaseModel):
     # of the last change delivered to the child; None before any
     settings_change_outcome: SettingsChangeOutcome | None = None
     monitor_version: Annotated[str, Field(max_length=40)] | None = None
+    # how far the child's clock is ahead of UTC; None from a monitor too old to say
+    utc_offset_minutes: Annotated[int, Field(ge=-14 * 60, le=14 * 60)] | None = None
     # the child's event log entries since the last sync; none from an old monitor
     event_log: list[str] = []
 
@@ -219,10 +221,10 @@ def sync(http_request: Request, sync_request: SyncRequest) -> SyncResponse:
         connection.execute(
             """INSERT INTO status (child_id, date, time_spent_sec, carryover_sec,
                                    granted_sec, remaining_sec, last_tick, updated_at,
-                                   reported_settings, monitor_version)
+                                   reported_settings, monitor_version, utc_offset_minutes)
                VALUES (:child_id, :date, :time_spent_sec, :carryover_sec,
                        :granted_sec, :remaining_sec, :last_tick, :updated_at,
-                       :reported_settings, :monitor_version)
+                       :reported_settings, :monitor_version, :utc_offset_minutes)
                ON CONFLICT (child_id, date) DO UPDATE SET
                    time_spent_sec = :time_spent_sec,
                    carryover_sec = :carryover_sec,
@@ -231,7 +233,8 @@ def sync(http_request: Request, sync_request: SyncRequest) -> SyncResponse:
                    last_tick = :last_tick,
                    updated_at = :updated_at,
                    reported_settings = :reported_settings,
-                   monitor_version = :monitor_version""",
+                   monitor_version = :monitor_version,
+                   utc_offset_minutes = :utc_offset_minutes""",
             {
                 "child_id": child_id,
                 "date": sync_request.date,
@@ -247,6 +250,7 @@ def sync(http_request: Request, sync_request: SyncRequest) -> SyncResponse:
                     None if reported_settings is None else json.dumps(reported_settings)
                 ),
                 "monitor_version": sync_request.monitor_version,
+                "utc_offset_minutes": sync_request.utc_offset_minutes,
             },
         )
         connection.executemany(
@@ -424,7 +428,7 @@ def index(request: Request, child_id: int | None = None) -> Response:
         notes = in_first_week(connection, selected_child["id"])
         waiting = pending_grants(connection, selected_child["id"])
         status = last_seen(connection, selected_child["id"])
-        week = last_week(connection, selected_child["id"])
+        week = last_week(connection, selected_child["id"], datetime.now(timezone.utc))
         settings = settings_view(connection, selected_child["id"])
     connection.close()
     return templates.TemplateResponse(

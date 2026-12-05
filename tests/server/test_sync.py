@@ -1,5 +1,8 @@
 """The monitor on the child's machine reports in with the child's token."""
+from datetime import datetime, timezone
+
 import db
+import views
 
 REPORT = {
     "date": "2026-10-12", "time_spent_sec": 600, "carryover_sec": 0, "granted_sec": 0,
@@ -86,10 +89,37 @@ def test_settings_longer_than_a_monitors_are_refused(report):
     {"time_spent_sec": 10**30}, {"remaining_sec": -10**30},
     {"last_tick": "x" * 41}, {"monitor_version": "x" * 41},
     {"applied_grant_ids": [2**63]}, {"applied_grant_ids": list(range(10_001))},
+    {"utc_offset_minutes": 15 * 60},
 ])
 def test_a_number_or_a_text_past_its_end_is_refused(report, changed):
     assert report(**changed).status_code == 422
     assert days_kept() == []
+
+
+def test_the_clocks_offset_from_utc_is_kept_and_an_old_monitor_has_none(report):
+    report()
+    assert db.connect().execute("SELECT utc_offset_minutes FROM status").fetchone()[0] is None
+    report(utc_offset_minutes=-300)  # New York in winter
+    assert db.connect().execute("SELECT utc_offset_minutes FROM status").fetchone()[0] == -300
+
+
+def last_day_of_the_week(now):
+    day = views.last_week(db.connect(), 1, now).days[-1]
+    return day.weekday, day.spent, day.is_today
+
+
+# Monday evening in New York, where the monitor has counted ten minutes; in Prague it is Tuesday already
+MONDAY_EVENING_IN_NEW_YORK = datetime(2026, 10, 13, 1, 0, tzinfo=timezone.utc)
+
+
+def test_the_week_ends_with_today_on_the_childs_clock(report):
+    report(utc_offset_minutes=-240)
+    assert last_day_of_the_week(MONDAY_EVENING_IN_NEW_YORK) == ("Mon", "10m", True)
+
+
+def test_the_week_of_an_old_monitor_ends_with_pragues_today(report):
+    report()
+    assert last_day_of_the_week(MONDAY_EVENING_IN_NEW_YORK) == ("Tue", "0", True)
 
 
 def events_printed(caplog):

@@ -22,6 +22,7 @@ def status(**overrides):
         "granted_sec": 0,
         "remaining_sec": 2700,
         "last_tick": "2026-09-14 08:00:00",
+        "utc_offset_minutes": 120,
         "settings": SETTINGS,
         "settings_change_outcome": None,
     }
@@ -87,6 +88,7 @@ def test_the_body_carries_every_field_of_the_status(server):
     assert sent["granted_sec"] == 0
     assert sent["remaining_sec"] == 2700
     assert sent["last_tick"] == "2026-09-14 08:00:00"
+    assert sent["utc_offset_minutes"] == 120
     assert sent["settings"] == SETTINGS
     assert sent["settings_change_outcome"] is None
 

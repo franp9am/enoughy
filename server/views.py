@@ -218,10 +218,20 @@ def percent_of_tallest(seconds: int, tallest: int) -> int:
     return max(round(100 * seconds / tallest), 1)
 
 
-def last_week(connection: sqlite3.Connection, child_id: int) -> WeekUsage:
-    """Time spent on each of the last seven days, oldest first; missing days count as zero."""
-    today = datetime.now(DISPLAY_TIMEZONE).date()
-    days = [today - timedelta(days=offset) for offset in reversed(range(7))]
+def last_week(connection: sqlite3.Connection, child_id: int, now: datetime) -> WeekUsage:
+    """Time spent on each of the last seven days, oldest first; missing days count as zero.
+    Today is the day on the child's clock, by the offset its last sync gave;
+    Prague's day for a monitor too old to give one."""
+    last_sync = connection.execute(
+        "SELECT utc_offset_minutes FROM status WHERE child_id = :child_id ORDER BY updated_at DESC LIMIT 1",
+        {"child_id": child_id},
+    ).fetchone()
+    offset = last_sync and last_sync["utc_offset_minutes"]
+    if offset is None:
+        today = now.astimezone(DISPLAY_TIMEZONE).date()
+    else:
+        today = (now + timedelta(minutes=offset)).date()
+    days =[today - timedelta(days=offset) for offset in reversed(range(7))]
     rows = connection.execute(
         """SELECT date, time_spent_sec FROM status
            WHERE child_id = :child_id AND date >= :first_day""",

@@ -4,6 +4,7 @@ replaced by the `sync` fake from conftest, which hands back a ready
 SyncAnswer or raises."""
 import datetime
 import json
+import time
 
 import pytest
 
@@ -122,6 +123,11 @@ def test_the_report_is_todays_numbers_with_the_settings_in_force(files, sync):
     assert status.remaining_sec == 2 * HOUR + 300 + 600 - 1200
     assert status.last_tick == "2026-09-14 07:59:00"
     assert status.settings == in_force
+
+
+def test_the_report_says_how_far_this_clock_is_ahead_of_utc(files, sync):
+    run(files)
+    assert sync.status.utc_offset_minutes == time.localtime(NOW.timestamp()).tm_gmtoff // 60
 
 
 def test_grants_applied_last_time_are_acknowledged_now(files, sync):

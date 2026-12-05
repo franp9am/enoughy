@@ -358,6 +358,7 @@ def sync_with_server(data, datafile, now, settings, child: str) -> dict:
         granted_sec=data["granted_sec"],
         remaining_sec=remaining_seconds(data, settings, now.date()),
         last_tick=data["last_tick"],
+        utc_offset_minutes=now.astimezone().utcoffset() // datetime.timedelta(minutes=1),
         settings=settings,
         settings_change_outcome=remote_sync.load_settings_change_outcome(outcome_file),
         event_log=remote_sync.load_unsent_events(unsent_events_file),
