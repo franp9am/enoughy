@@ -1,0 +1,24 @@
+{
+  "date": "2026-10-12",
+  "time_spent_sec": 1800,
+  "carryover_sec": 900,
+  "granted_sec": 0,
+  "remaining_sec": 2700,
+  "last_tick": "2026-10-12 16:42:07",
+  "settings": {
+    "DAILY_LIMIT_SECONDS": 3600,
+    "MAX_CARRYOVER_SECONDS": 18000,
+    "ALLOWED_HOURS": [
+      "6:00",
+      "21:00"
+    ],
+    "DAILY_LIMIT_OVERRIDES": {},
+    "ALLOWED_HOURS_OVERRIDES": {}
+  },
+  "settings_change_outcome": null,
+  "event_log": [
+    "start 2026-10-12 16:12:03"
+  ],
+  "applied_grant_ids": [],
+  "monitor_version": "1.4.0"
+}
