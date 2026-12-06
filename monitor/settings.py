@@ -122,29 +122,12 @@ def validated_settings(stored: dict, fallback=None) -> dict:
     return {name: stored.get(name, fallback[name]) for name in SETTINGS}
 
 
-def upgraded(stored: dict) -> dict:
-    """A file written before 0.7 has the window as two hours, the last one
-    included; one from before 1.3 has carryover on or off beside the cap, and
-    off is a cap of 0. Goes once no such machine remains; anything else in the
-    old names is left for validation to reject."""
-    old = stored.get("EARLIEST_HOUR_INCLUDED"), stored.get("LATEST_HOUR_INCLUDED")
-    if all(is_int_in(hour, range(24)) for hour in old):
-        stored = {name: value for name, value in stored.items() if not name.endswith("_HOUR_INCLUDED")}
-        stored["ALLOWED_HOURS"] = [f"{old[0]}:00", f"{old[1] + 1}:00"]  # the night began when the last included hour ended
-    if isinstance(stored.get("CARRYOVER"), bool):
-        carryover = stored["CARRYOVER"]
-        stored = {name: value for name, value in stored.items() if name != "CARRYOVER"}
-        if not carryover:
-            stored["MAX_CARRYOVER_SECONDS"] = 0
-    return stored
-
-
 def stored_settings(settings_file: Path) -> dict:
     try:
         stored = json.loads(settings_file.read_text(encoding="utf-8"))
     except Exception:  # whatever the file holds, the monitor's tick must go on
         return {}
-    return upgraded(stored) if isinstance(stored, dict) else {}
+    return stored if isinstance(stored, dict) else {}
 
 
 def settings_in_force(settings_file: Path) -> dict:
@@ -157,10 +140,8 @@ def write_settings_file(settings: dict, settings_file: Path) -> None:
 
 
 def save_settings(sent: dict, settings_file: Path) -> dict:
-    """Store what the server sent, keeping what is in force wherever it may not.
-    A change the server made for the monitor this one replaced is read like
-    that monitor's file."""
-    settings = validated_settings(upgraded(sent), settings_in_force(settings_file))
+    """Store what the server sent, keeping what is in force wherever it may not."""
+    settings = validated_settings(sent, settings_in_force(settings_file))
     write_settings_file(settings, settings_file)
     return settings
 

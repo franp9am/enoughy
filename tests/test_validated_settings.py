@@ -131,31 +131,6 @@ def test_the_file_is_read_with_the_defaults_for_anything_it_lacks(settings_file)
     assert settings.settings_in_force(settings_file) == {**settings.default_settings(), "DAILY_LIMIT_SECONDS": 2 * HOUR}
 
 
-def test_a_file_from_before_0_7_keeps_its_window_and_the_rest(settings_file):
-    old = {"DAILY_LIMIT_SECONDS": 2 * HOUR, "EARLIEST_HOUR_INCLUDED": 8, "LATEST_HOUR_INCLUDED": 19}
-    settings_file.write_text(json.dumps(old), encoding="utf-8")
-    assert settings.settings_in_force(settings_file) == {
-        **settings.default_settings(), "DAILY_LIMIT_SECONDS": 2 * HOUR, "ALLOWED_HOURS": ["8:00", "20:00"]
-    }
-    # an old window that was unusable, or half missing, is junk like any other
-    for old_names in ({"EARLIEST_HOUR_INCLUDED": 19, "LATEST_HOUR_INCLUDED": 8}, {"LATEST_HOUR_INCLUDED": 19}):
-        settings_file.write_text(json.dumps({"DAILY_LIMIT_SECONDS": 2 * HOUR, **old_names}), encoding="utf-8")
-        assert settings.settings_in_force(settings_file) == settings.default_settings()
-
-
-def test_a_file_from_before_1_3_turns_carryover_off_into_a_cap_of_zero(settings_file):
-    old = {"DAILY_LIMIT_SECONDS": 2 * HOUR, "CARRYOVER": False, "MAX_CARRYOVER_SECONDS": 3 * HOUR}
-    settings_file.write_text(json.dumps(old), encoding="utf-8")
-    assert settings.settings_in_force(settings_file) == {
-        **settings.default_settings(), "DAILY_LIMIT_SECONDS": 2 * HOUR, "MAX_CARRYOVER_SECONDS": 0
-    }
-    settings_file.write_text(json.dumps({**old, "CARRYOVER": True}), encoding="utf-8")
-    assert settings.settings_in_force(settings_file)["MAX_CARRYOVER_SECONDS"] == 3 * HOUR
-    # a change the server made for the monitor before the upgrade is read the same way
-    saved = settings.save_settings({"CARRYOVER": False}, settings_file)
-    assert saved["MAX_CARRYOVER_SECONDS"] == 0 and "CARRYOVER" not in saved
-
-
 def test_an_unusable_file_means_the_defaults_not_a_crash(settings_file):
     for content in ("{not json", "[1, 2]", "", '{"DAILY_LIMIT_SECONDS": -1}'):
         settings_file.write_text(content, encoding="utf-8")
