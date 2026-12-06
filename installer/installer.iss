@@ -14,9 +14,6 @@
 ; again and picking another account adds that child next to the ones there.
 ; It shows up in Apps & Features; that uninstall removes all of it. The wizard
 ; sections below are Inno's own; the [Code] section is Pascal, run by the exe.
-;
-; A ScreenTime install (0.1.0) is removed, its data with it. Not done: moving
-; one, or a pre-0.5 install (install.ps1 in the v0.7.0 release does that).
 
 #define FileHandle FileOpen("..\monitor\VERSION")
 #define Version Trim(FileRead(FileHandle))
@@ -275,51 +272,18 @@ end;
 
 function Python: String; begin Result := ExpandConstant('{#PythonDir}\python.exe'); end;
 
-// A number in a 0.1.0 settings.json, the one after `"Name":`, or -1 when the name
-// is not there. This release's Python is not installed yet when the page shows,
-// so the text is read directly. Goes with RemoveScreenTime.
-function OldSetting(Json: String; Name: String): Integer;
-var
-  P: Integer;
-  Digits: String;
-begin
-  P := Pos('"' + Name + '":', Json);
-  if P > 0 then begin
-    P := P + Length(Name) + 3;
-    while (P <= Length(Json)) and (Json[P] = ' ') do P := P + 1;
-    while (P <= Length(Json)) and (Json[P] >= '0') and (Json[P] <= '9') do begin
-      Digits := Digits + Json[P];
-      P := P + 1;
-    end;
-  end;
-  Result := StrToIntDef(Digits, -1);
-end;
-
 // What a reinstall has, read by this release's settings.py on the Python already
 // there (the installed one may predate the `show` verb). A fresh install has no
 // Python yet and shows settings.py's defaults, read when this exe was built.
 procedure ShowBasics;
 var
   OutFile: String;
-  Old: AnsiString;
   Lines: TArrayOfString;
-  Code, Limit, First, Last: Integer;
+  Code: Integer;
 begin
   SettingsPage.Values[0] := '{#DefaultMinutes}';
   SettingsPage.Values[1] := '{#DefaultDayStarts}';
   SettingsPage.Values[2] := '{#DefaultNightStarts}';
-  // A 0.1.0 install's settings, moved to the child picked at the install step
-  if not FileExists(ChildDataDir + '\settings.json')
-     and LoadStringFromFile(ExpandConstant('{commonappdata}\ScreenTime\data\settings.json'), Old) then begin
-    Limit := OldSetting(Old, 'DAILY_LIMIT_SECONDS');
-    First := OldSetting(Old, 'EARLIEST_HOUR_INCLUDED');
-    Last := OldSetting(Old, 'LATEST_HOUR_INCLUDED');
-    if (Limit >= 0) and (First >= 0) and (Last >= 0) then begin
-      SettingsPage.Values[0] := IntToStr(Limit div 60);
-      SettingsPage.Values[1] := IntToStr(First) + ':00';
-      SettingsPage.Values[2] := IntToStr(Last + 1) + ':00';   // the night began when the last included hour ended
-    end;
-  end;
   if not (FileExists(Python) and FileExists(ChildDataDir + '\settings.json')) then Exit;
   ExtractTemporaryFile('settings.py');
   ExtractTemporaryFile('os_tooling.py');
@@ -522,8 +486,7 @@ begin
     if not NoSync.Checked then begin
       if Trim(ServerPage.Values[0]) <> '' then
         Result := FetchCredentials(Trim(ServerPage.Values[1]), Trim(ServerPage.Values[0]))
-      else if not (FileExists(ChildDataDir + '\child_token.txt')
-          or FileExists(ExpandConstant('{commonappdata}\ScreenTime\data\child_token.txt'))) then begin   // a 0.1.0 token, copied over at install
+      else if not FileExists(ChildDataDir + '\child_token.txt') then begin
         MsgBox('Enter the code, or click "No server".', mbError, MB_OK);
         Result := False;
       end;
@@ -562,25 +525,6 @@ procedure DeleteTask(Name: String);
 begin
   TryRun('{sys}\schtasks.exe', '/End /TN "' + Name + '"');
   TryRun('{sys}\schtasks.exe', '/Delete /TN "' + Name + '" /F');
-end;
-
-// An install from before the name enoughy is removed, not moved: its two tasks,
-// which also ends the monitor and the widget, the shortcut it recorded and its
-// two folders. What is not there is skipped. Only its settings go to the child
-// picked, unless that child has some; the monitor reads the old names.
-procedure RemoveScreenTime;
-var
-  Old: String;
-begin
-  Old := ExpandConstant('{commonappdata}\ScreenTime');
-  DeleteTask('ScreenTimeMonitor');
-  DeleteTask('ScreenTimeWidget');
-  DeleteFile(ReadFile(Old + '\data\link_path.txt', ''));
-  ForceDirectories(ChildDataDir);
-  CopyFile(Old + '\data\settings.json', ChildDataDir + '\settings.json', True);
-  CopyFile(Old + '\data\child_token.txt', ChildDataDir + '\child_token.txt', True);
-  DelTree(Old, True, True, True);
-  DelTree(Old + 'Shared', True, True, True);
 end;
 
 // The children of this machine: every folder under data\, which is what the
@@ -751,10 +695,8 @@ begin
   // into; and task 2, the overlay in their session when they log in, started
   // through the starter, so it is the widget of the latest release. Every
   // child in data\ gets these again, so a machine set up for one child at a
-  // time ends up consistent with data\; that also replaces the single
-  // EnoughyWidget task of installs up to 0.7.
+  // time ends up consistent with data\.
   At('setting up the children');
-  DeleteTask('EnoughyWidget');
   Names := Children;
   for I := 0 to GetArrayLength(Names) - 1 do begin
     Shared := ExpandConstant('{#SharedDir}\') + Names[I];
@@ -769,7 +711,6 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssInstall then RemoveScreenTime;   // before the new shortcut, which may have the old one's name
   if CurStep <> ssPostInstall then Exit;   // the files are copied, the wizard is answered
   try
     PostInstall;
@@ -785,7 +726,6 @@ var
 begin
   if CurUninstallStep <> usUninstall then Exit;   // before the files go, while data\ still lists the children
   DeleteTask('EnoughyMonitor');
-  DeleteTask('EnoughyWidget');   // installs up to 0.7
   Names := Children;
   for I := 0 to GetArrayLength(Names) - 1 do DeleteTask(WidgetTask(Names[I]));
   // Ending a task returns before its process is gone, and a widget started by

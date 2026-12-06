@@ -159,8 +159,7 @@ is the default in dashboard mode, or `manual`, the default in offline mode. A re
 it.
 
 Copying files over is no upgrade: the monitor refuses to start without a child folder
-under `data\`, which only the setup creates. For an install older than 0.5,
-`install.ps1` from the v0.7.0 release moves the child's files there; the setup does not.
+under `data\`, which only the setup creates.
 
 ## Tests
 
