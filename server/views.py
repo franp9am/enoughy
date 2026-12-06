@@ -327,12 +327,7 @@ def limit_in_words(settings: dict) -> str:
 
 
 def window_in_words(settings: dict) -> str:
-    if "ALLOWED_HOURS" in settings:
-        hours = settings["ALLOWED_HOURS"]  # [day starts, night starts], or null for no night
-    else:
-        # before 0.7 the window came as two hours, the last one included in
-        # full; goes once every machine installed before 0.7 is reinstalled
-        hours = (settings["EARLIEST_HOUR_INCLUDED"], settings["LATEST_HOUR_INCLUDED"] + 1)
+    hours = settings["ALLOWED_HOURS"]  # [day starts, night starts], or null for no night
     window = "no night" if hours is None else f"{hours[0]}-{hours[1]}"
     if settings.get("ALLOWED_HOURS_OVERRIDES"):
         window = f"{window} +overrides"
@@ -340,10 +335,9 @@ def window_in_words(settings: dict) -> str:
 
 
 def carryover_in_words(settings: dict) -> str:
-    """Only what is in effect is named, so carryover that is off is nothing;
-    before 1.3 off was a flag of its own, since then it is a cap of 0."""
+    """Only what is in effect is named, so carryover that is off, a cap of 0, is nothing."""
     cap = settings["MAX_CARRYOVER_SECONDS"]
-    if not settings.get("CARRYOVER", True) or cap == 0:
+    if cap == 0:
         return ""
     return "carryover" if cap is None else f"carryover ≤{compact_duration(cap)}"
 

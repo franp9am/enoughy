@@ -167,22 +167,6 @@ def test_a_name_without_a_widget_is_a_json_box_after_the_widgets(anna_logged_in)
     assert asked()["NEW_ONE"] == [1, 2] and asked()["DAILY_LIMIT_SECONDS"] == 3600
 
 
-def test_a_0_1_0_monitor_gets_the_widgets_it_has_names_for_and_json_for_the_rest(anna_logged_in):
-    old = {"DAILY_LIMIT_SECONDS": 3600, "CARRYOVER": True, "MAX_CARRYOVER_SECONDS": 18000,
-           "EARLIEST_HOUR_INCLUDED": 6, "LATEST_HOUR_INCLUDED": 20}
-    child_id = tom_reporting(anna_logged_in, old)
-    page = anna_logged_in.get("/settings", params={"child_id": child_id}).text
-    assert "Minutes a day" in page and "Carryover cap" in page
-    assert "Day starts" not in page and "<details" not in page
-    assert re.search(r'name="CARRYOVER" value="true"', page)
-    assert re.search(r'name="EARLIEST_HOUR_INCLUDED" value="6"', page)
-    answers = {"child_id": child_id, "DAILY_LIMIT_SECONDS": "90", "MAX_CARRYOVER_SECONDS": "60", "CARRYOVER": "false",
-               "EARLIEST_HOUR_INCLUDED": "7", "LATEST_HOUR_INCLUDED": "21"}
-    assert anna_logged_in.post("/settings", data=answers).status_code == 200
-    assert asked() == {"DAILY_LIMIT_SECONDS": 5400, "CARRYOVER": False, "MAX_CARRYOVER_SECONDS": 3600,
-                       "EARLIEST_HOUR_INCLUDED": 7, "LATEST_HOUR_INCLUDED": 21}
-
-
 def test_a_report_missing_a_known_name_is_a_question_mark_and_an_error_not_a_500(anna_logged_in, caplog):
     child_id = tom_reporting(anna_logged_in, {"DAILY_LIMIT_SECONDS": 3600})
     with caplog.at_level("ERROR"):
