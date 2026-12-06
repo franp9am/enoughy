@@ -31,7 +31,7 @@ from children import (
 )
 from views import (
     DISPLAY_TIMEZONE, child_reported_settings, csv_download, export_filename,
-    formatted_local_time, in_first_week, last_seen, last_week, pending_grants, setting_from_form,
+    formatted_utc_time, in_first_week, last_seen, last_week, pending_grants, setting_from_form,
     settings_fields, settings_view, wanted_settings,
 )
 
@@ -921,17 +921,16 @@ def export_grants(request: Request, child_id: int) -> Response:
         ).fetchall()
     finally:
         connection.close()
-    zone = DISPLAY_TIMEZONE.key
     return csv_download(
         filename=export_filename(child_name, "grants"),
-        header=["id", "minutes", "granted by", f"created ({zone})", f"applied ({zone})"],
+        header=["id", "minutes", "granted by", "created (UTC)", "applied (UTC)"],
         rows=[
             [
                 row["id"],
                 row["seconds"] // 60,
                 row["login"],
-                formatted_local_time(row["created_at"]),
-                formatted_local_time(row["acked_at"]) if row["acked_at"] else "",
+                formatted_utc_time(row["created_at"]),
+                formatted_utc_time(row["acked_at"]) if row["acked_at"] else "",
             ]
             for row in rows
         ],
@@ -946,7 +945,7 @@ def export_screen_time(request: Request, child_id: int) -> Response:
         child_name = require_child_in_family(connection, child_id, parent.family_id)["name"]
         rows = connection.execute(
             """SELECT date, time_spent_sec, carryover_sec, granted_sec, remaining_sec,
-                      last_tick, updated_at
+                      last_tick
                FROM status
                WHERE child_id = :child_id
                ORDER BY date""",
@@ -954,7 +953,6 @@ def export_screen_time(request: Request, child_id: int) -> Response:
         ).fetchall()
     finally:
         connection.close()
-    zone = DISPLAY_TIMEZONE.key
     return csv_download(
         filename=export_filename(child_name, "screen-time"),
         header=[
@@ -964,7 +962,6 @@ def export_screen_time(request: Request, child_id: int) -> Response:
             "granted_sec",
             "remaining_sec",
             "last_tick (device clock)",
-            f"synced ({zone})",
         ],
         rows=[
             [
@@ -974,7 +971,6 @@ def export_screen_time(request: Request, child_id: int) -> Response:
                 row["granted_sec"],
                 row["remaining_sec"],
                 row["last_tick"] or "",
-                formatted_local_time(row["updated_at"]),
             ]
             for row in rows
         ],

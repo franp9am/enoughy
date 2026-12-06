@@ -2,9 +2,6 @@
 
 ## Next
 
-* server: the exports give their times in UTC, not Prague's. The grants'
-  `created` and `applied` and the screen time's `updated_at`, with UTC in the
-  column headers; `last_tick` stays the device's clock.
 * server: test against the reports of all released monitor versions, since it
   has to stay compatible with every one still installed (see `DEVELOPING.md`).
 * monitor: drop the rule that the window is at least an hour, in

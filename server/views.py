@@ -191,6 +191,10 @@ def formatted_local_time(utc_timestamp: str) -> str:
     return local.strftime("%Y-%m-%d %H:%M")
 
 
+def formatted_utc_time(utc_timestamp: str) -> str:
+    return datetime.fromisoformat(utc_timestamp).astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M")
+
+
 def duration_in_words(seconds: int) -> str:
     """Negative means the child is past the limit, e.g. after a negative grant."""
     hours, minutes = divmod(abs(seconds) // 60, 60)
