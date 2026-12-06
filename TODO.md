@@ -2,8 +2,6 @@
 
 ## Next
 
-* server: test against the reports of all released monitor versions, since it
-  has to stay compatible with every one still installed (see `DEVELOPING.md`).
 * monitor: drop the rule that the window is at least an hour, in
   `is_hours_window`; the page's own check, night after day, is enough. Until
   the release a shorter window comes back refused.
@@ -28,6 +26,8 @@
   grants: one device's use becomes a negative grant for the others, so the
   monitor does not change.
 * monitor: restrict time after repeated shutdowns / restarts.
+* monitor: a naive filter of adult content, either by a family-safe DNS
+  setting or by a local list of porn domains.
 
 ## Open questions
 

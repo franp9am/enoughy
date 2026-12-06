@@ -10,11 +10,6 @@ def test_install_offers_the_newest_release_and_the_steps(client):
     assert "does not look like a Windows computer" not in answer.text
 
 
-def test_install_shows_where_to_click_in_the_blue_box(client):
-    assert 'src="/static/more-info.png"' in client.get("/install").text
-    assert client.get("/static/more-info.png").headers["content-type"] == "image/png"
-
-
 def test_install_on_a_phone_says_to_open_it_on_the_childs_pc(client):
     answer = client.get("/install", headers={"User-Agent": "Mozilla/5.0 (Linux; Android 14)"})
     assert "does not look like a Windows computer" in answer.text

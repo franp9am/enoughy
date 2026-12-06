@@ -18,7 +18,6 @@
   .steps { margin: 1.6rem 0; padding-left: 1.4rem; list-style: "\2013\00a0\00a0"; font-size: 1.05rem; line-height: 1.45; color: #444; }
   .steps li { margin: 0 0 .6rem; }
   .steps li::marker { color: #999; }
-  .shot { display: block; max-width: 100%; height: auto; margin-top: .7rem; border: 1px solid #ddd; border-radius: 6px; }
   .page .back {
     display: inline-block; margin-bottom: .8rem;
     font-size: .9rem; color: #666; text-decoration: none;
@@ -35,8 +34,7 @@
 {% endif %}
 <p><a class="download" href="{{ installer_url }}">Download the installer</a></p>
 <ul class="steps">
-  <li>Windows may show a blue box, "Windows protected your PC", as it does for programs not yet widely installed. Click "More info", then "Run anyway".
-      <img class="shot" src="/static/more-info.png" width="515" height="170" alt="The blue box that says Windows protected your PC, with the small More info link under its text circled and an arrow pointing at it."></li>
+  <li>Windows may show a blue box, "Windows protected your PC", as it does for programs not yet widely installed. Click "More info", then "Run anyway".</li>
   <li>Have the setup code from <a href="{{ url_for('parent_page') }}">your page</a> ready, on your phone for example.</li>
   <li>Pick the child's own Windows account, not yours.</li>
   <li>At the end, <strong>restart the computer and log in as the child.</strong> Enoughy starts with Windows, so your dashboard shows nothing before that.</li>
