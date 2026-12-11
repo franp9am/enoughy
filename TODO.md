@@ -9,6 +9,8 @@
   `set_password.py` by the maintainer.
 * server: a second parent joins the family by an invite link from the first
   parent's page.
+* installer: on a machine with several children, the uninstall asks whether to
+  take off one child or everything. Today it always removes everything.
 
 ## Later
 
@@ -17,8 +19,6 @@
   midnight expires. Monitor release and server deploy go together.
 * monitor: a window whose night starts before its day starts, `["5:00", "1:00"]`,
   is a day that runs past midnight. The daily limit still resets at 0:00.
-* installer: take one child off a machine that has several; the uninstaller is
-  all or nothing.
 * monitor: rewrite in C#, as a Windows service with a signed installer.
 * monitor: restricted internet instead of shutdown when the time is up, by a
   firewall rule for the child's account that allows only a whitelist.
@@ -36,3 +36,6 @@
   all of `EnoughyShared\<child>`, where SYSTEM writes too, but needs to write
   only `extra_time.txt`: read on the folder, write without delete on that file
   should do. Not tried; needs the installer run again on installed PCs.
+* android: enoughy as device owner, installed by a QR code at first setup.
+  Only sensible for new phones (needs a factory reset) and as one budget shared
+  with the PC. 

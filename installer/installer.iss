@@ -645,7 +645,9 @@ end;
 // The password reaches PowerShell through the environment: not on a command
 // line, not in the setup log. Never expires, or Windows would ask the parent
 // to change it after 42 days. The demotion goes by SID: a Microsoft account's
-// local name is not what the group lists.
+// local name is not what the group lists. Into Users first, and seen there: the
+// first account of a machine is in Administrators only, and an account in no
+// group is missing from the sign-in screen.
 procedure ChangeAccounts;
 begin
   if not Demote then Exit;
@@ -658,7 +660,10 @@ begin
       'Creating the administrator account ' + ParentName);
     ParentCreated := True;
   end;
-  PowerShell('Remove-LocalGroupMember -SID S-1-5-32-544 -Member ' + Sids[AccountPage.SelectedValueIndex] + ' -ErrorAction Stop',
+  PowerShell('$ErrorActionPreference = ''Stop''; $child = ''' + Sids[AccountPage.SelectedValueIndex] + '''; ' +
+      'Add-LocalGroupMember -SID S-1-5-32-545 -Member $child -ErrorAction SilentlyContinue; ' +   // already in it: fine
+      'Get-LocalGroupMember -SID S-1-5-32-545 -Member $child | Out-Null; ' +
+      'Remove-LocalGroupMember -SID S-1-5-32-544 -Member $child',
     'Making ' + Child('') + ' a standard user');
 end;
 
