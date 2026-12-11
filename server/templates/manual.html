@@ -205,8 +205,8 @@
       <li><span class="term">Updates</span>In dashboard mode they are automatic: the child's computer looks for a new version once a day and installs it by itself. In offline mode they are off: the computer stays as installed until you run a newer installer. For power users: in either mode an administrator can change this by writing <code>auto</code> or <code>manual</code> into this file:
         <code class="address">C:\ProgramData\Enoughy\UPDATE_MODE</code></li>
       <li><span class="term">Removing it from the computer</span>As an administrator, open the Windows Settings, then Apps, then Installed apps (on Windows 10: Apps &amp; features), find enoughy and choose Uninstall. That removes the program and the usage history on the computer, for every child on it. The Windows accounts stay as they are.</li>
-      <li><span class="term">Removing a child from the server</span>"Remove" on <a href="{{ url_for('parent_page') }}">your page</a> deletes the child and their usage history from enoughy.com.</li>
-      <li><span class="term">Removing your family from the server</span>"Remove family from server", at the bottom of <a href="{{ url_for('parent_page') }}">your page</a>, removes the whole family from enoughy.com: the parents, the children and their history. It cannot be undone.</li>
+      <li><span class="term">Removing a child from the server</span>"Remove" on <a href="{{ url_for('parent_page') }}">your page</a> deletes the child and their usage history from enoughy.com. On the child's computer the limits stay until you uninstall enoughy there.</li>
+      <li><span class="term">Removing your family from the server</span>"Remove family from server", at the bottom of <a href="{{ url_for('parent_page') }}">your page</a>, removes the whole family from enoughy.com: the parents, the children and their history. It cannot be undone. On the children's computers the limits stay until you uninstall enoughy there.</li>
     </ul>
   </div>
 

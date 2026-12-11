@@ -81,7 +81,7 @@
     </div>
     <form class="remove" method="post" action="{{ url_for('delete_child') }}"
           {# the name stays out of the script: an apostrophe in it would end the string and skip the question #}
-          data-question="Remove {{ child.name }} and their usage history from the server?"
+          data-question="Remove {{ child.name }} and their usage history from the server?&#10;&#10;On {{ child.name }}'s computer the limits stay until Enoughy is uninstalled there."
           onsubmit="return confirm(this.dataset.question)">
       <input type="hidden" name="child_id" value="{{ child.id }}">
       <button type="submit">Remove {{ child.name }}</button>
