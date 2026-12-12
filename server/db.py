@@ -44,6 +44,17 @@ CREATE TABLE IF NOT EXISTS setup_codes (
     code TEXT NOT NULL UNIQUE,
     created_at TEXT NOT NULL
 );
+-- A token a program of the parent's adds extra time with, at /api/extra-time.
+-- A parent has at most one for a child, and none until they make it; a new
+-- one replaces it, which is how one is revoked, and leaves the other
+-- parents' alone. A grant made with it is by that parent.
+CREATE TABLE IF NOT EXISTS api_tokens (
+    child_id INTEGER NOT NULL REFERENCES children(id),
+    parent_id INTEGER NOT NULL REFERENCES parents(id),
+    token TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (child_id, parent_id)
+);
 CREATE TABLE IF NOT EXISTS grants (
     id INTEGER PRIMARY KEY,
     child_id INTEGER NOT NULL REFERENCES children(id),

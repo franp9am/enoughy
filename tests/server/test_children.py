@@ -113,10 +113,11 @@ def test_a_removed_child_is_gone_with_their_history_and_their_monitor_is_refused
     monitor = {"Authorization": f"Bearer {token}"}
     assert anna_logged_in.post("/api/sync", json=report, headers=monitor).status_code == 200
     anna_logged_in.post("/grants", data={"child_id": 1, "minutes": 10})
+    anna_logged_in.post("/children/api-token", data={"child_id": 1})
     page = anna_logged_in.post("/children/delete", data={"child_id": 1}).text
     assert "Tom" not in page
     connection = db.connect()
-    for table in ("children", "status", "grants", "setup_codes"):
+    for table in ("children", "status", "grants", "setup_codes", "api_tokens"):
         assert connection.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0, table
     assert anna_logged_in.post("/api/sync", json=report, headers=monitor).status_code == 401
     assert anna_logged_in.post("/children", data={"name": "Tom"}).status_code == 200  # the name is free again

@@ -21,7 +21,7 @@ def remove_family(connection: sqlite3.Connection, family_id: int) -> None:
     last the backups that still hold any of it."""
     of_family = "(SELECT id FROM {} WHERE family_id = ?)"
     with connection:
-        for table in ("status", "grants", "settings_changes", "setup_codes"):
+        for table in ("status", "grants", "settings_changes", "setup_codes", "api_tokens"):
             connection.execute(
                 f"DELETE FROM {table} WHERE child_id IN {of_family.format('children')}", (family_id,)
             )

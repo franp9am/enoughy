@@ -1,7 +1,8 @@
 """A parent removes their whole family from the server, confirmed with the password."""
 import db
 
-TABLES = ("families", "parents", "sessions", "children", "status", "grants", "settings_changes", "setup_codes")
+TABLES = ("families", "parents", "sessions", "children", "status", "grants", "settings_changes", "setup_codes",
+          "api_tokens")
 REPORT = {"date": "2026-10-12", "time_spent_sec": 600, "carryover_sec": 0, "granted_sec": 0,
           "remaining_sec": 3000, "last_tick": None, "applied_grant_ids": []}
 
@@ -28,6 +29,7 @@ def test_the_right_password_removes_every_trace_and_logs_out(anna_logged_in):
     monitor = monitor_of_the_only_child()
     assert anna_logged_in.post("/api/sync", json=REPORT, headers=monitor).status_code == 200
     anna_logged_in.post("/grants", data={"child_id": 1, "minutes": 10})
+    anna_logged_in.post("/children/api-token", data={"child_id": 1})
     answer = anna_logged_in.post("/family/delete", data={"password": "correct horse"})
     assert 'href="https://testserver/register"' in answer.text  # logged out, so the front page
     for table in TABLES:

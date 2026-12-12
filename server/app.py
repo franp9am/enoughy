@@ -167,6 +167,10 @@ class SetupResponse(BaseModel):
     secret: str
 
 
+class ApiGrant(BaseModel):
+    minutes: Annotated[int, Field(ge=-10**7, le=10**7)]  # negative takes time away, as on the dashboard
+
+
 class PendingGrant(BaseModel):
     id: int
     seconds: int
@@ -344,6 +348,34 @@ def setups_paused() -> bool:
     while failed_setups_at and failed_setups_at[0] < day_ago:
         failed_setups_at.popleft()
     return len(failed_setups_at) >= SETUP_FAILURES_PER_DAY
+
+
+@app.post("/api/extra-time")
+def api_extra_time(http_request: Request, grant: ApiGrant) -> dict:
+    """A program of the parent's adds extra time for the child whose API token
+    it sends. The grant is one like the dashboard's: it waits for the monitor's
+    next sync, and is by the parent whose token it is."""
+    scheme, _, token = http_request.headers.get("authorization", "").partition(" ")
+    connection = db.connect()
+    try:
+        with connection:
+            api_token = connection.execute(
+                "SELECT child_id, parent_id FROM api_tokens WHERE token = :token", {"token": token}
+            ).fetchone()
+            if scheme != "Bearer" or api_token is None:
+                raise HTTPException(status_code=401, detail="unknown token")
+            connection.execute(
+                "INSERT INTO grants (child_id, granted_by, seconds, created_at) VALUES (?, ?, ?, ?)",
+                (
+                    api_token["child_id"],
+                    api_token["parent_id"],
+                    grant.minutes * 60,
+                    datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                ),
+            )
+    finally:
+        connection.close()
+    return {"minutes": grant.minutes}
 
 
 @app.head("/install")
@@ -714,6 +746,32 @@ async def new_setup_code(request: Request) -> RedirectResponse:
     return RedirectResponse("/parent", status_code=303)
 
 
+@app.post("/children/api-token")
+async def new_api_token(request: Request) -> RedirectResponse:
+    """The parent's token for /api/extra-time for this child, in place of the
+    one they had, which stops working: that is how one is revoked. The other
+    parents' tokens for the child stay."""
+    parent = current_parent(request)
+    form = await request.form()
+    connection = db.connect()
+    try:
+        child = require_child_in_family(connection, int(form.get("child_id", 0)), parent.family_id)
+        with connection:
+            connection.execute(
+                "INSERT OR REPLACE INTO api_tokens (child_id, parent_id, token, created_at)"
+                " VALUES (?, ?, ?, ?)",
+                (
+                    child["id"],
+                    parent.id,
+                    secrets.token_hex(16),
+                    datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                ),
+            )
+    finally:
+        connection.close()
+    return RedirectResponse("/parent", status_code=303)
+
+
 @app.post("/children/delete")
 async def delete_child(request: Request) -> RedirectResponse:
     """The child and everything the server holds about them. The monitor on
@@ -724,7 +782,7 @@ async def delete_child(request: Request) -> RedirectResponse:
     try:
         child = require_child_in_family(connection, int(form.get("child_id", 0)), parent.family_id)
         with connection:
-            for table in ("status", "grants", "settings_changes", "setup_codes", "children"):
+            for table in ("status", "grants", "settings_changes", "setup_codes", "api_tokens", "children"):
                 connection.execute(
                     f"DELETE FROM {table} WHERE {'id' if table == 'children' else 'child_id'} = :child_id",
                     {"child_id": child["id"]},
