@@ -166,6 +166,8 @@
       <li><span class="term">Taking time away</span>Negative minutes, say -30, take time away. At most what is left of that day; nothing reaches into tomorrow.</li>
       <li><span class="term">A longer evening</span>Extra minutes do not move the night. For a late evening, set a later night in <a href="#settings">Settings</a>.</li>
       <li><span class="term">When the time is already up</span>The computer waits three minutes before it shuts down. Extra time that arrives in those minutes calls the shutdown off.</li>
+      <li id="api"><span class="term">From a program</span>For power users: "API token" on <a href="{{ url_for('parent_page') }}">your page</a> gives you a token for one child. It is shown once, so copy it then; "New token" ends it and shows a new one. A program adds minutes by sending them with the token:
+        <code class="address">curl -X POST https://enoughy.com/api/extra-time -H "Authorization: Bearer TOKEN" -H "Content-Type: application/json" -d '{"minutes": 30}'</code></li>
     </ul>
   </div>
 

@@ -14,6 +14,9 @@
     background: #fff; color: #444; font-size: .85rem; font-family: inherit;
   }
   .setup button:hover { background: #f2f2f2; border-color: #999; color: #1a1a1a; }
+  .setup.api { margin-top: 1.4rem; }
+  .setup.api code { display: block; margin: .2rem 0 .4rem; font-size: .85rem; letter-spacing: 0; }
+  .setup.api a { margin-left: .4rem; }
   .remove { margin: .4rem 0 0; font-size: .85rem; text-align: right; }
   .remove button { padding: 0; border: 0; background: none; color: #888; cursor: pointer; font-size: inherit; font-family: inherit; }
   .remove button:hover { color: #b00; }
@@ -77,6 +80,24 @@
         <button type="submit">Setup code</button>
       </form>
       for {{ child.name }}'s computer, good for {{ lifetime_hours }} hour{{ 's' if lifetime_hours != 1 }}.
+      {% endif %}
+    </div>
+    <div class="setup api">
+      {% if new_api_token and new_api_token[0] == child.id %}
+      For developers: your API token for {{ child.name }}'s extra time, shown only this once: <code>{{ new_api_token[1] }}</code>
+      {% elif child.id in with_api_token %}
+      For developers: you have an API token for {{ child.name }}'s extra time.
+      {% else %}
+      For developers:
+      {% endif %}
+      <form method="post" action="{{ url_for('new_api_token') }}">
+        <input type="hidden" name="child_id" value="{{ child.id }}">
+        <button type="submit">{% if child.id in with_api_token %}New token{% else %}API token{% endif %}</button>
+      </form>
+      {% if child.id in with_api_token %}
+      <a href="{{ url_for('manual') }}#api">How to use it</a>
+      {% else %}
+      to add extra time for {{ child.name }} from a program.
       {% endif %}
     </div>
     <form class="remove" method="post" action="{{ url_for('delete_child') }}"

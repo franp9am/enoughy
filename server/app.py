@@ -674,12 +674,25 @@ def logout(request: Request) -> RedirectResponse:
 def parent_page(request: Request, wrong_password: bool = False) -> HTMLResponse:
     """The parent's own page: the children and what is done to them, and the way out.
     `wrong_password` is how a refused "Remove family" comes back, its popup open."""
-    parent = current_parent(request)
+    return render_parent_page(request, current_parent(request), wrong_password)
+
+
+def render_parent_page(
+    request: Request, parent, wrong_password: bool = False, new_api_token: tuple | None = None
+) -> HTMLResponse:
+    """`new_api_token` is a child's id and the token just made for them: the
+    page shows a token this once and never again."""
     connection = db.connect()
     children = children_in_family(connection, parent.family_id, datetime.now(timezone.utc))
     family = connection.execute(
         "SELECT name FROM families WHERE id = ?", (parent.family_id,)
     ).fetchone()["name"]
+    with_api_token = {  # the children this parent has a token for
+        row["child_id"]
+        for row in connection.execute(
+            "SELECT child_id FROM api_tokens WHERE parent_id = ?", (parent.id,)
+        )
+    }
     connection.close()
     return templates.TemplateResponse(
         request,
@@ -687,6 +700,8 @@ def parent_page(request: Request, wrong_password: bool = False) -> HTMLResponse:
         {
             "parent": parent,
             "children": children,
+            "with_api_token": with_api_token,
+            "new_api_token": new_api_token,
             "lifetime_hours": SETUP_CODE_LIFETIME // timedelta(hours=1),
             "family": family,
             "wrong_password": wrong_password,
@@ -747,12 +762,14 @@ async def new_setup_code(request: Request) -> RedirectResponse:
 
 
 @app.post("/children/api-token")
-async def new_api_token(request: Request) -> RedirectResponse:
+async def new_api_token(request: Request) -> HTMLResponse:
     """The parent's token for /api/extra-time for this child, in place of the
     one they had, which stops working: that is how one is revoked. The other
-    parents' tokens for the child stay."""
+    parents' tokens for the child stay. The answer is the parent's page with
+    the token on it, the only time it is shown."""
     parent = current_parent(request)
     form = await request.form()
+    token = secrets.token_hex(16)
     connection = db.connect()
     try:
         child = require_child_in_family(connection, int(form.get("child_id", 0)), parent.family_id)
@@ -763,13 +780,13 @@ async def new_api_token(request: Request) -> RedirectResponse:
                 (
                     child["id"],
                     parent.id,
-                    secrets.token_hex(16),
+                    token,
                     datetime.now(timezone.utc).isoformat(timespec="seconds"),
                 ),
             )
     finally:
         connection.close()
-    return RedirectResponse("/parent", status_code=303)
+    return render_parent_page(request, parent, new_api_token=(child["id"], token))
 
 
 @app.post("/children/delete")

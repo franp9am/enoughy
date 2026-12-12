@@ -48,6 +48,22 @@ def test_a_new_token_ends_the_parents_old_one_and_not_the_other_parents(anna_log
     assert [tuple(grant) for grant in grants] == [("anna", 600), ("petr", 1200)]
 
 
+def test_the_page_shows_a_token_once_when_it_is_made_and_never_again(anna_logged_in):
+    anna_logged_in.post("/children", data={"name": "Tom"})
+    page = anna_logged_in.get("/parent").text
+    assert ">API token</button>" in page and "New token" not in page
+    page = anna_logged_in.post("/children/api-token", data={"child_id": 1}).text
+    token = db.connect().execute("SELECT token FROM api_tokens").fetchone()["token"]
+    assert f"<code>{token}</code>" in page and ">New token</button>" in page
+    page = anna_logged_in.get("/parent").text
+    assert token not in page and "you have an API token" in page and ">New token</button>" in page
+    add_parent.add_parent(db.connect(), "petr", "battery staple", family_name="anna")
+    petr = anna_logged_in  # the same browser
+    petr.get("/logout")
+    petr.post("/login", data={"login": "petr", "password": "battery staple"})
+    assert ">API token</button>" in petr.get("/parent").text  # Anna's token is not his
+
+
 def test_the_monitors_token_adds_no_time_and_the_api_token_does_not_sync(anna_logged_in):
     """The monitor's token is on the child's computer."""
     anna_logged_in.post("/children", data={"name": "Tom"})
