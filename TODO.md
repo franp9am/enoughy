@@ -25,7 +25,10 @@
 * server: several devices for one child, sharing one budget. Through the existing
   grants: one device's use becomes a negative grant for the others, so the
   monitor does not change.
-* monitor: restrict time after repeated shutdowns / restarts.
+* monitor: restrict time after repeated shutdowns / restarts. Idea: a
+  per-child flag in memory only, set once a tick has had time left, gives the
+  180 s countdown, otherwise 60 s, so a boot with the time already up or the
+  night already on gets the short one.
 * monitor: a naive filter of adult content, either by a family-safe DNS
   setting or by a local list of porn domains.
 
