@@ -4,12 +4,12 @@ import monitor
 
 DEFAULTS = {
     "time_spent_sec": 0,
-    "ticks": [],
     "last_tick": None,
     "carryover_sec": 0,
     "granted_sec": 0,
     "no_night": False,
     "redeemed_codes": [],
+    "shutdown_attempts": 0,
     "event_log": [],
 }
 

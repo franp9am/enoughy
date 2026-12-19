@@ -18,7 +18,7 @@ import enter_code
 DEFAULT_REMAINING_TIME_FILE = Path(__file__).parent / "remaining_time.txt"
 REMAINING_TIME_FILE_PATH = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_REMAINING_TIME_FILE
 
-# The monitor rewrites the file every 60 s, except through the ~190 s shutdown it
+# The monitor rewrites the file every 30 s, except through the ~190 s shutdown it
 # starts when the time is up; past that it has died and the number means nothing.
 STALE_AFTER_SECONDS = 300
 

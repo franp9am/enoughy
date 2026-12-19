@@ -35,7 +35,9 @@ under `data\`. What the child may touch is their own folder in
   `extra_time.txt` at every check, so a code is judged once; the day's json lists the
   codes it granted.
 * The shutdown waits three minutes after "time up" and after "Night time"; more time,
-  or a later night, arriving in them calls it off.
+  or a later night, arriving in them calls it off. The second shutdown ordered since a
+  grant, a code, a settings change or midnight waits one minute, every later one 30
+  seconds.
 * The secret for the codes is in `data\<child>\secret.txt`. An administrator can
   replace it; reboot afterwards.
 

@@ -16,13 +16,14 @@ import os_tooling
 import remote_sync
 from config import (
     CHECK_INTERVAL_SECONDS,
-    SHUTDOWN_DELAY_SECONDS,
+    SHUTDOWN_DELAYS_SECONDS,
     SIGNATURE_CHARS,
 )
 from remote_sync import Grant, SettingsChange, SyncAnswer
 from settings import settings_in_force, write_settings_file
 
 HOUR = 60 * 60
+SHUTDOWN_DELAY_SECONDS = SHUTDOWN_DELAYS_SECONDS[0]  # of a day's first shutdown, which most scenarios are
 NIGHT_HOUR = 21  # the first hour outside the allowed window below
 SETTINGS = {  # what the settings file holds in every scenario, whatever the defaults are
     "DAILY_LIMIT_SECONDS": HOUR,
@@ -58,7 +59,6 @@ def machine(monkeypatch):
     monkeypatch.setattr(os_tooling, "user_logged_in", lambda user: m.logged_in)
     monkeypatch.setattr(os_tooling, "another_user_at_screen", lambda user: m.other_at_screen)
     monkeypatch.setattr(os_tooling, "notify", lambda message, user: m.notifications.append(message))
-    monkeypatch.setattr(os_tooling, "shutdown", lambda delay: m.shutdowns.append(delay))
     monkeypatch.setattr(os_tooling, "order_shutdown", lambda delay: m.shutdowns.append(delay))
     monkeypatch.setattr(os_tooling, "abort_shutdown", lambda: m.shutdowns.append("called off"))
     monkeypatch.setattr(time, "sleep", lambda seconds: None)  # the grace period passes at once
@@ -111,9 +111,9 @@ def write_server_files(files):
     files["token"].write_text("child-token-123\n", encoding="utf-8")
 
 
-def write_day(files, date=TODAY, spent=0, granted=0, last_tick=None):
+def write_day(files, date=TODAY, spent=0, granted=0, last_tick=None, attempts=0):
     data = monitor.load_data("never-there.json")  # the defaults
-    data.update(time_spent_sec=spent, granted_sec=granted, last_tick=last_tick)
+    data.update(time_spent_sec=spent, granted_sec=granted, last_tick=last_tick, shutdown_attempts=attempts)
     monitor.save_data(data, files["data_dir"] / f"{date.isoformat()}.json")
 
 
@@ -157,7 +157,6 @@ def test_a_tick_charges_the_minute_since_the_last_one(machine, files):
     data = today_data(files)
     assert data["time_spent_sec"] == 660
     assert data["last_tick"] == "2026-09-14 08:00:00"
-    assert data["ticks"] == ["08:00:00"]
     assert remaining_shown(files) == HOUR - 660
     assert machine.shutdowns == []
     assert machine.notifications == []
@@ -180,7 +179,7 @@ def test_time_up_orders_the_shutdown(machine, files):
     assert remaining_shown(files) == 0
     data = today_data(files)
     assert data["time_spent_sec"] == HOUR
-    assert data["event_log"] == ["time up 2026-09-14 08:00:00", "shutdown 2026-09-14 08:00:00"]
+    assert data["event_log"] == ["time up, attempt 1 2026-09-14 08:00:00", "shutdown 2026-09-14 08:00:00"]
 
 
 def test_night_time_orders_the_shutdown(machine, files):
@@ -192,6 +191,44 @@ def test_night_time_orders_the_shutdown(machine, files):
     assert machine.notifications == ["Night time ⏾"]
     assert remaining_shown(files) == "night"
     assert today_data(files)["time_spent_sec"] == 600
+
+
+def test_each_shutdown_of_a_day_gets_a_shorter_grace_period_down_to_the_last(machine, files):
+    write_day(files, spent=HOUR)
+
+    tick(at(8, 0))
+    tick(at(8, 5))  # the child switched the machine on again
+    tick(at(8, 10))  # and again
+    tick(at(8, 15))  # and again
+
+    first, second, later = SHUTDOWN_DELAYS_SECONDS
+    assert machine.shutdowns == [first, 0, second, 0, later, 0, later, 0]
+    assert today_data(files)["event_log"][-2] == "time up, attempt 4 2026-09-14 08:15:00"
+
+
+def test_a_code_starts_the_count_of_shutdowns_again(machine, files):
+    write_day(files, spent=HOUR + 600, attempts=2)
+    files["redeem"].write_text(redeem_code(5), encoding="utf-8")  # too small for the debt
+
+    tick(at(8, 0))
+
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, 0]
+    assert today_data(files)["shutdown_attempts"] == 1
+
+
+def test_a_last_order_that_windows_will_not_start_is_not_a_crash(machine, files, monkeypatch):
+    write_day(files, spent=HOUR)
+
+    def order(delay):
+        machine.shutdowns.append(delay)
+        if delay == 0:
+            raise OSError("windows is shutting down")
+
+    monkeypatch.setattr(os_tooling, "order_shutdown", order)
+
+    tick(at(8, 0))
+
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, 0]
 
 
 def test_the_child_is_warned_five_minutes_before_night_once(machine, files):
@@ -290,7 +327,7 @@ def test_a_redeem_code_in_the_grace_period_calls_the_shutdown_off(machine, files
     assert machine.notifications == ["0 min ⏳", "+10 min ⏳"]
     assert remaining_shown(files) == 600
     assert today_data(files)["event_log"] == [
-        "time up 2026-09-14 08:00:00",
+        "time up, attempt 1 2026-09-14 08:00:00",
         "redeem code 600 2026-09-14 08:00:00",
         "shutdown called off 2026-09-14 08:00:00",
     ]
@@ -307,9 +344,10 @@ def test_another_user_at_the_screen_in_the_grace_period_calls_the_shutdown_off(m
     assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, "called off"]
     assert machine.notifications == ["0 min ⏳"]
     assert today_data(files)["event_log"] == [
-        "time up 2026-09-14 08:00:00",
+        "time up, attempt 1 2026-09-14 08:00:00",
         "shutdown called off, mum at screen 2026-09-14 08:00:00",
     ]
+    assert today_data(files)["shutdown_attempts"] == 1  # counted when ordered
 
 
 def test_a_machine_asleep_overnight_wakes_into_a_new_day_with_its_full_time(machine, files):
@@ -340,7 +378,7 @@ def test_a_machine_asleep_through_the_grace_period_wakes_into_a_new_day_and_is_n
 
     assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, "called off"]
     assert today_data(files)["event_log"] == [
-        "time up 2026-09-14 20:00:00",
+        "time up, attempt 1 2026-09-14 20:00:00",
         "shutdown called off, new day 2026-09-15 07:00:00",
     ]
     tick(at(7, 1, TOMORROW))  # the next tick, which gives the new day its time
@@ -361,7 +399,7 @@ def test_a_machine_asleep_through_the_grace_period_wakes_after_the_night_and_is_
 
     assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, "called off"]
     assert today_data(files)["event_log"] == [
-        "Night time 2026-09-14 05:30:00",
+        "Night time, attempt 1 2026-09-14 05:30:00",
         "shutdown called off 2026-09-14 08:00:00",
     ]
     assert remaining_shown(files) == HOUR - 600
@@ -383,7 +421,8 @@ def test_a_no_night_code_keeps_the_machine_up_at_night(machine, files):
     write_day(files, spent=600)
 
     tick(at(NIGHT_HOUR))
-    tick(at(NIGHT_HOUR, 1))  # the file is empty by now; the day remembers
+    # the file is empty by now; the day remembers
+    tick(at(NIGHT_HOUR) + datetime.timedelta(seconds=CHECK_INTERVAL_SECONDS))
 
     assert machine.shutdowns == []
     assert machine.notifications == ["No night ⏾ ❌"]
@@ -455,7 +494,7 @@ def test_a_no_night_code_in_the_grace_period_calls_the_night_shutdown_off(machin
     assert machine.notifications == ["Night time ⏾", "No night ⏾ ❌"]
     assert remaining_shown(files) == HOUR - 600
     assert today_data(files)["event_log"] == [
-        "Night time 2026-09-14 21:00:00",
+        "Night time, attempt 1 2026-09-14 21:00:00",
         "no night code 2026-09-14 21:00:00",
         "shutdown called off 2026-09-14 21:00:00",
     ]
@@ -475,17 +514,18 @@ def test_an_extra_time_code_at_night_is_consumed_and_does_not_help(machine, file
 def test_fractions_of_a_second_are_carried_to_the_next_tick_not_lost(machine, files):
     # Every stamp is whole seconds, but each tick stores the truncated wall
     # clock and charges the difference to the previous stamp, so the charges
-    # telescope: the day's total is the truncated real span, not ticks x 60.
-    # 50 ticks stay inside the hour; the gaps are 60 s plus random milliseconds
+    # telescope: the day's total is the truncated real span, not ticks x the
+    # interval. 50 ticks stay inside the hour; the gaps are one interval plus
+    # random milliseconds
     gaps = random.Random(1).choices(range(0, 1000), k=50)
     now = at(8, 0)
     tick(now)
     for gap in gaps:
-        now += datetime.timedelta(seconds=60, milliseconds=gap)
+        now += datetime.timedelta(seconds=CHECK_INTERVAL_SECONDS, milliseconds=gap)
         tick(now)
 
     real_span = int((now - at(8, 0)).total_seconds())
-    assert real_span > 50 * 60  # the fractions add up to something
+    assert real_span > 50 * CHECK_INTERVAL_SECONDS  # the fractions add up to something
     assert today_data(files)["time_spent_sec"] == CHECK_INTERVAL_SECONDS + real_span
 
 
@@ -681,5 +721,5 @@ def test_the_server_hears_of_a_shutdown_before_it_happens(machine, files, sync, 
 
     tick(at(8, 0))
 
-    assert syncs_before_shutdown == [2]  # the regular one and the last word
+    assert syncs_before_shutdown[0] == 2  # the regular one and the last word
     assert sync.status.remaining_sec == 0

@@ -1,7 +1,6 @@
 import ctypes
 import os
 import subprocess
-import time
 from ctypes import wintypes
 from pathlib import Path
 from typing import Optional
@@ -14,7 +13,6 @@ SESSION_GONE = (2, 7022)  # ERROR_FILE_NOT_FOUND, ERROR_CTX_WINSTATION_NOT_FOUND
 MESSAGE_BOX_OK = 0
 NO_TIMEOUT = 0
 WAIT_FOR_CLICK = False
-SHUTDOWN_GRACE_SECONDS = 10
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 # None off windows, so importing this module never breaks tests of the pure logic
 _wtsapi32 = ctypes.WinDLL("wtsapi32", use_last_error=True) if hasattr(ctypes, "WinDLL") else None
@@ -142,14 +140,6 @@ def order_shutdown(delay_seconds: int) -> None:
 
 def abort_shutdown() -> None:
     subprocess.run(["shutdown", "/a"], creationflags=CREATE_NO_WINDOW)
-
-
-def shutdown(delay_seconds: int) -> None:
-    """Orders the shutdown and blocks until the machine is down; the undelayed
-    repeat defeats a `shutdown /a` of the child."""
-    for delay in (delay_seconds, 0):
-        order_shutdown(delay)
-        time.sleep(delay + SHUTDOWN_GRACE_SECONDS)
 
 
 # --- legacy ---

@@ -17,12 +17,10 @@ from config import (
     GRACE_CHECK_SECONDS,
     MAX_CRASH_LOG_BYTES,
     MAX_REDEEM_FILE_BYTES,
-    NETWORK_WARMUP_SECONDS,
     NIGHT_WARNING_SECONDS,
     SHARED_DIR,
-    SHUTDOWN_DELAY_SECONDS,
+    SHUTDOWN_DELAYS_SECONDS,
     SIGNATURE_CHARS,
-    STARTUP_DELAY_SECONDS,
     UNSENT_EVENTS_KEPT,
 )
 from settings import WEEKDAY_NAMES, ensure_settings_file, minutes, save_settings, settings_in_force
@@ -38,7 +36,6 @@ def load_secret(secret_file: Path) -> bytes:
 
 
 TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M:%S"  # shared by every stamp written and read
-TICK_TIME_FORMAT = "%H:%M:%S"  # ticks live in a per-date file, so no date needed
 
 
 def get_datafile(now, data_dir: Path) -> Path:
@@ -102,12 +99,12 @@ def load_data(datafile):
     # crash the loop, so defaults fill in whatever is absent.
     data = {
         "time_spent_sec": 0,
-        "ticks": [],
         "last_tick": None,
         "carryover_sec": 0,
         "granted_sec": 0,
         "no_night": False,
         "redeemed_codes": [],
+        "shutdown_attempts": 0,  # shutdowns ordered since the last grant or settings change
         "event_log": [],
     }
     try:
@@ -156,6 +153,7 @@ def redeem_code(data, datafile, now, child: str, secret: bytes):
         return
     now_str = now.strftime(TIMESTAMP_FORMAT)
     data["redeemed_codes"].append(redeem["redeem_code"])
+    data["shutdown_attempts"] = 0
     if redeem["nonight"]:
         data["no_night"] = True
         log_event(data, f"no night code {now_str}", datafile)
@@ -376,6 +374,7 @@ def sync_with_server(data, datafile, now, settings, child: str) -> dict:
     # first and recording afterwards can repeat a grant, never lose one.
     for grant in answer.pending_grants:
         data["granted_sec"] += grant.seconds
+        data["shutdown_attempts"] = 0
         log_event(data, f"server grant {grant.seconds} sec id {grant.id} {now_str}", datafile)
         os_tooling.notify(extra_time_message(grant.seconds), child)
     change = answer.settings_change
@@ -383,6 +382,8 @@ def sync_with_server(data, datafile, now, settings, child: str) -> dict:
         in_force = save_settings(change.settings, data_dir / "settings.json")
         taken = all(in_force.get(name) == value for name, value in change.settings.items())
         verdict = "taken" if taken else "refused"
+        if taken:
+            data["shutdown_attempts"] = 0
         log_event(data, f"server settings {verdict} {change.settings} {now_str}", datafile)
         remote_sync.save_settings_change_outcome(change.id, taken, outcome_file)
         settings = in_force
@@ -450,16 +451,22 @@ def shut_down_unless_called_off(reason, data, datafile, tick_time, settings, chi
     night = reason == "Night time"
     write_remaining_time_file("night" if night else 0, SHARED_DIR / child / "remaining_time.txt")
     os_tooling.notify("Night time ⏾" if night else "0 min ⏳", child)
-    log_event(data, f"{reason} {tick_time.strftime(TIMESTAMP_FORMAT)}", datafile)
+    # counted when ordered, not when done: a child who restarts the machine in
+    # the grace period, to get another one, is counted too
+    # every attempt past the end of the list gets its last delay
+    attempt_id = min(data["shutdown_attempts"], len(SHUTDOWN_DELAYS_SECONDS) - 1)
+    delay = SHUTDOWN_DELAYS_SECONDS[attempt_id]
+    data["shutdown_attempts"] += 1
+    log_event(data, f"{reason}, attempt {data['shutdown_attempts']} {tick_time.strftime(TIMESTAMP_FORMAT)}", datafile)
     save_data(data, datafile)
     # without this the page keeps stale numbers, and a grant that caused this
     # shutdown stays pending until the next boot
     sync_with_server(data, datafile, tick_time, settings, child)
 
-    os_tooling.order_shutdown(SHUTDOWN_DELAY_SECONDS)
+    os_tooling.order_shutdown(delay)
     # one check fewer than fits: the last would come just after windows has
     # begun the shutdown, and confirm a code it can no longer call it off for
-    for _ in range(SHUTDOWN_DELAY_SECONDS // GRACE_CHECK_SECONDS - 1):
+    for _ in range(delay // GRACE_CHECK_SECONDS - 1):
         time.sleep(GRACE_CHECK_SECONDS)
         clock = datetime.datetime.now()  # far past `tick_time` after a sleep; the journal gets it
         if clock.date() != tick_time.date():
@@ -490,7 +497,14 @@ def shut_down_unless_called_off(reason, data, datafile, tick_time, settings, chi
         return
     log_event(data, f"shutdown {clock.strftime(TIMESTAMP_FORMAT)}", datafile)
     save_data(data, datafile)
-    os_tooling.shutdown(0)  # blocks until the machine is down
+    # the last check was one interval before the end of windows' countdown, so
+    # this is one interval after it: a machine still up then is one whose child
+    # called the countdown off with `shutdown /a`, and it gets the undelayed one
+    time.sleep(2 * GRACE_CHECK_SECONDS)
+    try:
+        os_tooling.order_shutdown(0)
+    except OSError:
+        pass  # windows, already shutting down, would not start the command
 
 
 def tick(now, child: str, secret: bytes):
@@ -528,7 +542,6 @@ def tick(now, child: str, secret: bytes):
         log_event(data, f"{warning} {now_str}", datafile)  # once a day: the log remembers
 
     data["time_spent_sec"] += seconds_to_charge(data, now)
-    data["ticks"].append(now.strftime(TICK_TIME_FORMAT))
     data["last_tick"] = now_str
     save_data(data, datafile)
 
@@ -549,14 +562,11 @@ def main():
         raise
     secrets = {child: load_secret(DATA_DIR / child / "secret.txt") for child in children}
 
-    time.sleep(NETWORK_WARMUP_SECONDS)  # let the network come up before syncing
     for child in children:
         try:
             startup(datetime.datetime.now(), child)
         except Exception:
             log_unexpected_error(child)
-    # the rest of the delay, waiting for the redeem file to be created
-    time.sleep(max(0, STARTUP_DELAY_SECONDS - NETWORK_WARMUP_SECONDS))
 
     while True:
         # A transient failure (locked file, redeem file vanishing mid-check,

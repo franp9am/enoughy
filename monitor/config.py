@@ -16,12 +16,13 @@ MAX_CRASH_LOG_BYTES = 1024 * 1024  # past this it becomes crash.log.old, replaci
 
 SYNC_TIMEOUT_SECONDS = 5  # a slow server must not stall the check loop
 
-CHECK_INTERVAL_SECONDS = 60
-SHUTDOWN_DELAY_SECONDS = 180  # grace period once the time is up or the night has begun
+CHECK_INTERVAL_SECONDS = 30
+# The grace period once the time is up or the night has begun: for the first
+# shutdown since a grant, a code, a settings change or midnight, for the second,
+# and for every one after that.
+SHUTDOWN_DELAYS_SECONDS = (180, 60, 30)
 GRACE_CHECK_SECONDS = 10  # how often that grace period looks for extra time
 NIGHT_WARNING_SECONDS = 5 * 60  # the child is told this long before the night
-STARTUP_DELAY_SECONDS = 40  # wait after boot before the first check
-NETWORK_WARMUP_SECONDS = 20
 
 SIGNATURE_CHARS = 4  # changing it invalidates codes already handed out
 MAX_REDEEM_FILE_BYTES = 128

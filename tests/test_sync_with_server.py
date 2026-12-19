@@ -275,6 +275,13 @@ def test_a_grant_repeated_by_the_server_is_applied_again(files, sync):
     assert remote_sync.load_applied_grant_ids(files["applied_grants"]) == [4]
 
 
+def test_a_grant_starts_the_count_of_shutdowns_again(files, sync, notifications):
+    sync.answer = SyncAnswer(pending_grants=[Grant(id=4, seconds=600)], settings_change=None)
+    _, data = run(files, data={**day_data(), "shutdown_attempts": 2})
+    assert data["shutdown_attempts"] == 0
+    assert saved(files["datafile"])["shutdown_attempts"] == 0
+
+
 # --- settings --------------------------------------------------------------
 
 
@@ -303,6 +310,18 @@ def test_an_unacceptable_settings_change_is_refused_and_reported(files, sync):
     assert saved(files["settings"]) == in_force
     assert saved(files["outcome"]) == {"id": 13, "taken": False}
     assert data["event_log"] == [f"server settings refused {wanted} 2026-09-14 08:00:00"]
+
+
+def test_a_settings_change_starts_the_count_of_shutdowns_again_only_when_taken(files, sync):
+    taken = SettingsChange(id=12, settings=settings(DAILY_LIMIT_SECONDS=30 * 60))
+    sync.answer = SyncAnswer(pending_grants=[], settings_change=taken)
+    _, data = run(files, data={**day_data(), "shutdown_attempts": 2})
+    assert data["shutdown_attempts"] == 0
+
+    refused = SettingsChange(id=13, settings=settings(ALLOWED_HOURS=["6:00", "25:00"]))
+    sync.answer = SyncAnswer(pending_grants=[], settings_change=refused)
+    _, data = run(files, data={**day_data(), "shutdown_attempts": 2})
+    assert data["shutdown_attempts"] == 2
 
 
 def test_a_partial_change_is_filled_from_the_file_and_counts_as_taken(files, sync):
