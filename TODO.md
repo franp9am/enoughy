@@ -32,6 +32,9 @@
 
 ## Later
 
+* monitor: if children keep restarting despite the shorter countdowns, log the
+  child off at once from the fifth attempt, inside a 10-minute countdown that
+  still syncs, and only with a server.
 * server and monitor: a "No night today" button on the dashboard, sent through
   the sync like a grant and pinned to the parent's date, so one delivered after
   midnight expires. Monitor release and server deploy go together.
