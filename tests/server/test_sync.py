@@ -149,3 +149,11 @@ def test_the_dashboard_gives_the_browser_the_last_sync_in_utc_to_turn_local(repo
     synced = db.connect().execute("SELECT updated_at FROM status").fetchone()["updated_at"]
     assert synced.endswith("+00:00")
     assert f'<time datetime="{synced}">' in anna_logged_in.get("/").text
+
+
+@pytest.mark.parametrize("seconds, shown", [
+    (601, "11 min"), (600, "10 min"), (541, "10 min"), (1, "1 min"), (0, "no time left"),
+    (3601, "1 h 1 min"), (-59, "no time left"), (-60, "1 min over"),
+])
+def test_the_time_remaining_is_rounded_up_as_the_widget_rounds_it(seconds, shown):
+    assert views.duration_in_words(seconds) == shown

@@ -5,6 +5,7 @@ import csv
 import io
 import json
 import logging
+import math
 import re
 import sqlite3
 from dataclasses import dataclass
@@ -196,12 +197,15 @@ def formatted_utc_time(utc_timestamp: str) -> str:
 
 
 def duration_in_words(seconds: int) -> str:
-    """Negative means the child is past the limit, e.g. after a negative grant."""
-    hours, minutes = divmod(abs(seconds) // 60, 60)
-    if hours == 0 and minutes == 0:
+    """Whole minutes, rounded up as the child's widget rounds them, so the two
+    agree: "10 min" is more than 9 and at most 10. Negative means the child is
+    past the limit, e.g. after a negative grant."""
+    total_minutes = math.ceil(seconds / 60)
+    hours, minutes = divmod(abs(total_minutes), 60)
+    if total_minutes == 0:
         return "no time left"
     magnitude = f"{hours} h {minutes} min" if hours else f"{minutes} min"
-    return magnitude if seconds > 0 else f"{magnitude} over"
+    return magnitude if total_minutes > 0 else f"{magnitude} over"
 
 
 def compact_duration(seconds: int) -> str:
