@@ -2,11 +2,6 @@
 
 ## Next
 
-* monitor: count each shutdown it initiates in the day's file, reset the count
-  with any grant or settings change, and from the third make the countdown short.
-* monitor: drop the whole 40 s startup wait, the network warmup included.
-* monitor: in the grace period, the final `order_shutdown(0)` comes 10 s after the
-  countdown would have ended, ignoring an `OSError`, and `os_tooling.shutdown` goes.
 * monitor and installer: close Safe Mode, where the scheduled task does not run,
   by `reagentc /disable` at each start, restored by the uninstall.
 * monitor: drop the rule that the window is at least an hour, in
@@ -29,12 +24,19 @@
 * server: the dashboard's last sync shows a moon when it was night for the child.
 * server: a feedback page linked from the dashboard, with a link to rate enoughy
   on AlternativeTo.
+* monitor: its own time zone, since a child can change the Windows one to skip
+  the night or get another day. Taken from Windows at the first start that
+  finds none stored; from then on local time is UTC in that zone. No `tzlocal`
+  or `tzdata`: ask Windows through `ctypes`. Changing it from the dashboard
+  comes later.
 
 ## Later
 
 * server and monitor: a "No night today" button on the dashboard, sent through
   the sync like a grant and pinned to the parent's date, so one delivered after
   midnight expires. Monitor release and server deploy go together.
+* server: the child's time zone on the dashboard, for a family that travels or
+  moves. Until then the night and the day's reset stay at home time.
 * monitor: a window whose night starts before its day starts, `["5:00", "1:00"]`,
   is a day that runs past midnight. The daily limit still resets at 0:00.
 * monitor: rewrite in C#, as a Windows service with a signed installer.
@@ -48,7 +50,6 @@
 
 ## Open questions
 
-* monitor: child can change the time zone.
 * installer: tighten the rights on the shared folder. The child has Modify on
   all of `EnoughyShared\<child>`, where SYSTEM writes too, but needs to write
   only `extra_time.txt`: read on the folder, write without delete on that file
