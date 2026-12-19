@@ -110,6 +110,7 @@ var
   AccountPage: TInputOptionWizardPage;
   ParentPage, ServerPage, SettingsPage: TInputQueryWizardPage;
   NoSync: TNewCheckBox;   // on the server page: offline mode, no server is ever contacted
+  NoCodeHint: TNewStaticText;   // under it: where a parent without a setup code gets one
   CodesPage: TWizardPage;   // after an install in offline mode: where the extra-time codes come from
   CodesText, CodesHint: TNewStaticText;   // the hint: what the child does with a code
   CodesAddress: TNewEdit;
@@ -182,6 +183,7 @@ begin
     ServerPage.Edits[I].Enabled := not NoSync.Checked;
     ServerPage.PromptLabels[I].Enabled := not NoSync.Checked;
   end;
+  NoCodeHint.Visible := not NoSync.Checked;
 end;
 
 procedure InitializeWizard;
@@ -222,6 +224,15 @@ begin
   NoSync.Width := ServerPage.SurfaceWidth;
   NoSync.Height := ScaleY(17);
   NoSync.OnClick := @NoSyncClick;
+  // For a parent who has the exe from a download site and never saw enoughy.com.
+  // The address is plain text: a link would open the child's browser.
+  NoCodeHint := TNewStaticText.Create(ServerPage);
+  NoCodeHint.Parent := ServerPage.Surface;
+  NoCodeHint.Top := NoSync.Top + NoSync.Height + ScaleY(16);
+  NoCodeHint.Caption := 'No code yet? On your phone or your own computer:' + #13#10#13#10 +
+    '1. Open enoughy.com and register.' + #13#10 +
+    '2. Add your child.' + #13#10 +
+    '3. Type the setup code it shows into the box above.';
 
   // The two settings a parent notices on the first evening; the rest, carryover and
   // the weekday exceptions, keep their defaults until the server or settings.json
