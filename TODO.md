@@ -30,6 +30,22 @@
   or `tzdata`: ask Windows through `ctypes`. Changing it from the dashboard
   comes later.
 
+## Linux
+
+* the widget is a window of X, tried on GNOME and on Hyprland. Where a desktop does not
+  keep it on top, or runs no Xwayland, an adapter of that desktop's own reads
+  the same file: a Waybar module on Hyprland, an extension on GNOME.
+* before the first release from this branch, on Windows: `test_launcher.py`,
+  which now runs `update.py` behind `update.ps1`; the new check of
+  `release_key.txt` in `release.ps1`; the setup, the monitor and the widget,
+  whose Windows calls were moved into `os_windows.py` and a block of the widget.
+* the setup by `curl | sudo bash` from a release, not from a clone.
+* the README says how to install on Linux, that a locked screen counts there, and
+  recommends automatic sleep after 10 minutes without use, on battery and plugged in.
+* on a real machine, since the VM cannot sleep: the time stands still during sleep.
+* tried on Fedora only, with GNOME and with Hyprland. On Omarchy: whether the widget
+  starts by itself, the messages, and the packages the setup fetches by pacman.
+
 ## Later
 
 * monitor: if children keep restarting despite the shorter countdowns, log the

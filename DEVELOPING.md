@@ -6,7 +6,7 @@ For whoever changes the code, runs the server or makes a release.
 
 * `monitor/` -- runs as SYSTEM from boot, counts the child's session time and shuts the
   machine down. It counts, and shuts down, only while the child is logged in with the
-  screen unlocked. `settings.py` is what the parent changes, `config.py` what is fixed.
+  screen unlocked; on Linux a locked screen counts too. `settings.py` is what the parent changes, `config.py` what is fixed.
 * `widget/` -- the "time left" box, cosmetic: the child may hide or kill it. Next to it
   `enter_code.py`, the dialog behind the "Extra time" shortcut.
 * `parent/` -- `extra_time.html`, the page that makes the offline codes. The server
@@ -170,8 +170,52 @@ under `data\`, which only the setup creates.
 The server's environment runs the whole suite, since the server tests drive the
 app in-process and need its packages; the monitor tests need none.
 
-Untested on purpose: `os_tooling` (needs real Windows sessions), `main()` and the
-widget's Tk part.
+Untested on purpose: `os_windows` (needs real Windows sessions), `main()` and the
+widget's Tk part. `os_linux` is tested against a pretended logind and systemd; the real
+ones, like the setup script, are tried by hand.
+
+## Linux
+
+A first version, on the branch `linux`, tried on Fedora with GNOME and Hyprland: the monitor, the
+messages, the codes, the dashboard, the widget and the updates.
+
+`monitor/os_tooling.py` is all the rest of the code knows of the system; it takes its
+five answers from `os_windows.py` or `os_linux.py`. The Linux one asks systemd alone, so
+it is not Fedora's: logind for who is at the screen, where a session counts when it is a
+user's, in the foreground and not locked; `notify-send` as the child for a message; a
+transient timer, `enoughy-shutdown`, for the shutdown's countdown, which the child
+cannot stop.
+
+A locked screen counts as time, unlike on Windows. logind lets a session's own user
+mark it as locked, with one command and no password, and no setting forbids it, so a
+child could stop the count and play on; Hyprland's locker never sets the mark anyway.
+The time stops when the child logs out, at a switch of user and while the machine
+sleeps. The setup says so at its end.
+
+`sudo ./linux/install.sh` from a clone asks what the Windows setup asks, and
+`sudo ./linux/uninstall.sh` removes everything. The code is in `/opt/enoughy`, laid out
+as on Windows, with `launcher.py` and `run_latest.py` beside the release folder; the
+systemd unit `enoughy` runs the launcher, and that the monitor. The data is in `/var/lib/enoughy/data`, root's
+alone. `/var/lib/enoughy/shared/<child>` is root's too, and the child owns only
+`extra_time.txt` in it: were the folder the child's, a link planted under a name root
+writes to would aim that write at any file of the machine. The child types a code in
+"Extra time" among the apps, or as `enoughy-code 60:ab12`.
+
+The widget is the Windows one, with the calls Tk has no word for swapped: on Linux it
+is a window of X, which a Wayland desktop shows through Xwayland, and one the window
+manager leaves alone, so it stays in its corner above the others. It starts at every
+login, from `/etc/xdg/autostart`, and ends at once for an account that is no child's.
+It has no hide key there.
+
+Updates work as on Windows, by the same releases and the same `update.py`, with
+`UPDATE_MODE` and `FETCHED` in `/var/lib/enoughy`; `launcher.py` is `launcher.ps1` in
+Python. One zip serves both systems, so a release folder holds the files of both.
+Until a release is made from this branch, the latest one has no `update.py`, and no
+Linux machine takes anything.
+
+After a change, `git pull` and the install script again; `journalctl -u enoughy` and
+`/var/lib/enoughy/data/crash.log` say what went wrong. A folder that an update brought
+with a higher version is the one that runs, and the script says so.
 
 ## Releasing
 
@@ -189,8 +233,9 @@ It writes the version into `monitor/VERSION`, the only place it is written, and
 commits and pushes that. `-NoSign` leaves the setup exe unsigned.
 
 On the machine `launcher.ps1`, the boot task, keeps the monitor running from the release
-folder with the highest version and every ten minutes runs that folder's `update.ps1`,
-which once a day fetches the latest release. A newer one it unpacks into `update.tmp`
+folder with the highest version and every ten minutes runs that folder's `update.ps1`.
+That is one line, which calls `update.py` beside it with the Python of the setup: the
+updater of every system, which once a day fetches the latest release. A newer one it unpacks into `update.tmp`
 and renames to `v<version>`: no file is copied and none of a running release written
 over, so a folder with a version for a name is whole, whenever the power goes. The
 launcher then restarts the monitor from the new folder, whose updater removes the older
@@ -199,10 +244,20 @@ ones at its first run. The widget task and the "Extra time" shortcuts go through
 folder too; a widget already running stays as it is until the child's next logon.
 
 A release brings all of a release folder: the monitor, the widget, the dialog, the key
-and `update.ps1`. Never the launcher or the starter: those, Python and the scheduled
-tasks change only by running the setup again. A release whose `update.ps1` is broken
+and the updater. Never the launcher or the starter: those, Python and the scheduled
+tasks change only by running the setup again. A release whose updater is broken
 cuts its machines off until the setup is run there, so the launcher test installs a
-second release with the updater the first one brought.
+second release with the updater the first one brought, and `update.py` refuses a newer
+release that lacks `update.py`, `update.ps1` or the key.
+
+`update.py` uses Python's own library alone, so it checks the signature by hand: the
+padded block is built and compared whole, against the key in `release_key.txt`, its
+modulus and its exponent, a line of hex each. A machine checks a release with the key
+of the release it runs, never with the one that comes. `release_key.cer` is the same
+key as a certificate and stays in the repo, not in a release: `release.ps1` holds the
+signing key against it, and the `.txt` against both; a test does the latter too. The
+releases 1.4.0 to 1.4.3 check with the `.cer` they brought themselves, by an
+`update.ps1` that was the whole updater then.
 
 Installs up to 1.3.2 have everything under `C:\ProgramData`, the monitor's files in
 `Enoughy` itself, and a launcher of their own. That goes on taking the monitor and the

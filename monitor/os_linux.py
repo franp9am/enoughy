@@ -1,0 +1,100 @@
+"""Linux, through systemd and nothing of one desktop or one distribution: logind
+for who is at the screen, the desktop's notifications for a message, a
+transient timer for the shutdown's countdown. The monitor runs as root."""
+import pwd
+import subprocess
+from typing import Optional
+
+SHUTDOWN_UNIT = "enoughy-shutdown"  # the countdown: a timer and the service it starts
+COMMAND_TIMEOUT_SECONDS = 10  # a tool that hangs must not stall the check loop
+SESSION_PROPERTIES = ("Name", "Class", "Active", "LockedHint", "Remote")
+
+
+def _run(command: list) -> subprocess.CompletedProcess:
+    """Raises OSError alone, also for a tool that does not come back."""
+    try:
+        return subprocess.run(command, capture_output=True, text=True, timeout=COMMAND_TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired as error:
+        raise OSError(f"{command[0]} gave no answer") from error
+
+
+def _sessions() -> list[dict]:
+    """The properties above of every session logind has. Raises when logind
+    will not answer, which must never read as a screen nobody is at."""
+    listed = _run(["loginctl", "list-sessions", "--no-legend"])
+    if listed.returncode != 0:
+        raise OSError(f"loginctl: {listed.stderr.strip()}")
+    sessions = []
+    for line in listed.stdout.splitlines():
+        if not line.split():
+            continue
+        shown = _run(["loginctl", "show-session", line.split()[0],
+                      *(f"--property={name}" for name in SESSION_PROPERTIES)])
+        if shown.returncode != 0:
+            continue  # ended between the list and this call, which is ordinary at logout
+        sessions.append(dict(pair.split("=", 1) for pair in shown.stdout.splitlines() if "=" in pair))
+    return sessions
+
+
+def _in_front(session: dict) -> bool:
+    """Somebody's own session, and the one on the screen. A session switched
+    away from is not active, the login screen is of class `greeter`, and the
+    user's service manager of class `manager`."""
+    return session.get("Class") == "user" and session.get("Active") == "yes"
+
+
+def user_logged_in(user: str) -> bool:
+    """Whether that user's session is the one on the screen, locked or not.
+    Unlike on Windows a locked screen counts: logind lets a session's own user
+    mark it as locked, so a child could stop the count and play on. Without an
+    answer from logind it errs towards "the child is here" rather than towards
+    unlimited screen time."""
+    try:
+        return any(s.get("Name") == user for s in _sessions() if _in_front(s))
+    except OSError:
+        return True
+
+
+def another_user_at_screen(user: str) -> Optional[str]:
+    """The name of somebody other than that user at an unlocked screen, or
+    None. Here the mark is believed, since the child cannot set another's:
+    switching to a parent's locked screen must not call the shutdown off. Nor
+    must a parent looking in over ssh, whose session is not the screen."""
+    try:
+        others = [s.get("Name") for s in _sessions()
+                  if _in_front(s) and s.get("Name") != user
+                  and s.get("LockedHint") != "yes" and s.get("Remote") != "yes"]
+    except OSError:
+        return None
+    return others[0] if others else None
+
+
+def notify(message: str, user: str) -> None:
+    """A notification on that user's desktop, which stays until dismissed.
+    It is sent as the user, on the message bus of their login; where they are
+    not logged in there is no bus, and nothing to tell anyway."""
+    try:
+        uid = pwd.getpwnam(user).pw_uid
+        _run(["runuser", "-u", user, "--",
+              "env", f"DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{uid}/bus",
+              "notify-send", "--app-name=Enoughy", "--urgency=critical", "Enoughy", message])
+    except Exception:
+        pass  # not critical
+
+
+def order_shutdown(delay_seconds: int) -> None:
+    """Powers off once the delay is over, whatever an app has to say about it;
+    returns at once. The child cannot stop the timer: it is the system's."""
+    abort_shutdown()  # a timer left from an earlier order would refuse the name
+    poweroff = ["systemctl", "poweroff", "--check-inhibitors=no"]
+    if delay_seconds <= 0:
+        _run(poweroff)
+        return
+    _run(["systemd-run", f"--unit={SHUTDOWN_UNIT}", f"--on-active={delay_seconds}s",
+          "--timer-property=AccuracySec=1s", *poweroff])
+
+
+def abort_shutdown() -> None:
+    """Fails without a word when no shutdown is ordered."""
+    _run(["systemctl", "stop", f"{SHUTDOWN_UNIT}.timer", f"{SHUTDOWN_UNIT}.service"])
+    _run(["systemctl", "reset-failed", f"{SHUTDOWN_UNIT}.timer", f"{SHUTDOWN_UNIT}.service"])

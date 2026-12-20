@@ -8,7 +8,6 @@ import math
 import sys
 import time
 import tkinter as tk
-from ctypes import wintypes
 from pathlib import Path
 
 import enter_code
@@ -38,7 +37,7 @@ TOP_MARGIN_PX = 38
 CORNER = "right"
 OPACITY = 0.6
 ALERT_OPACITY = 1.0  # the moon and "0 min" are to be seen, not glanced at
-FONT_FAMILY = "Segoe UI"
+FONT_FAMILY = "Segoe UI" if sys.platform == "win32" else "sans-serif"
 FONT_SIZE = 14
 MOON_FONT_SIZE = 20  # the moon alone, a little bigger than a number
 WARNING_SECONDS = 15 * 60  # orange below this
@@ -48,59 +47,151 @@ COLOR_WARNING = "#f39c12"
 COLOR_CRITICAL = "#e74c3c"
 MOON_COLOR = "#fff3b0"  # pale moonlight, which shows up where the red does not
 
-# Ctrl+Alt+H hides the widget, the same combination brings it back. The keyboard
-# state is read directly rather than claiming the combination from Windows, so
-# it works whatever app has focus and cannot clash with another program's
-# shortcut. The keys still reach that app as well.
+# Tk can make the window borderless, topmost and translucent by itself. What
+# it has no attribute for is each system's own, below: clicks falling through
+# to whatever is underneath (so the box never blocks the close button of a
+# maximised window), staying above a window raised later, and the hide key.
 HOTKEY_POLL_MS = 100
-_VK_CONTROL = 0x11
-_VK_ALT = 0x12
-_VK_H = 0x48
-HOTKEY_KEYS = (_VK_CONTROL, _VK_ALT, _VK_H)
-_KEY_IS_DOWN = 0x8000
+if sys.platform == "win32":
+    # Ctrl+Alt+H hides the widget, the same combination brings it back. The keyboard
+    # state is read directly rather than claiming the combination from Windows, so
+    # it works whatever app has focus and cannot clash with another program's
+    # shortcut. The keys still reach that app as well.
+    _VK_CONTROL = 0x11
+    _VK_ALT = 0x12
+    _VK_H = 0x48
+    HOTKEY_KEYS = (_VK_CONTROL, _VK_ALT, _VK_H)
+    _KEY_IS_DOWN = 0x8000
 
-# Tk can make the window borderless, topmost, translucent and taskbar-free by
-# itself. These are the two things it has no attribute for: clicks falling
-# through to whatever is underneath (so the box never blocks the close button of
-# a maximised window) and never taking focus from the app in use.
-_GWL_EXSTYLE = -20
-# Clicks only fall through a layered window. Tk layers the window as a side
-# effect of an opacity below 1.0, but that is not relied on here.
-_WS_EX_LAYERED = 0x00080000
-_WS_EX_TRANSPARENT = 0x00000020
-_WS_EX_NOACTIVATE = 0x08000000
-_LWA_ALPHA = 0x00000002
-_GA_ROOT = 2  # winfo_id() names an inner window; this walks up to the real one
-_HWND_TOPMOST = -1
-_SWP_NOSIZE = 0x0001
-_SWP_NOMOVE = 0x0002
-_SWP_NOACTIVATE = 0x0010
+    # Tk can make the window borderless, topmost, translucent and taskbar-free by
+    # itself. These are the two things it has no attribute for: clicks falling
+    # through to whatever is underneath (so the box never blocks the close button of
+    # a maximised window) and never taking focus from the app in use.
+    _GWL_EXSTYLE = -20
+    # Clicks only fall through a layered window. Tk layers the window as a side
+    # effect of an opacity below 1.0, but that is not relied on here.
+    _WS_EX_LAYERED = 0x00080000
+    _WS_EX_TRANSPARENT = 0x00000020
+    _WS_EX_NOACTIVATE = 0x08000000
+    _LWA_ALPHA = 0x00000002
+    _GA_ROOT = 2  # winfo_id() names an inner window; this walks up to the real one
+    _HWND_TOPMOST = -1
+    _SWP_NOSIZE = 0x0001
+    _SWP_NOMOVE = 0x0002
+    _SWP_NOACTIVATE = 0x0010
 
-_user32 = ctypes.windll.user32
-# Spelled out because the defaults would truncate window handles to 32 bits on
-# 64-bit Windows.
-_user32.GetAncestor.argtypes = (wintypes.HWND, wintypes.UINT)
-_user32.GetAncestor.restype = wintypes.HWND
-_user32.GetWindowLongW.argtypes = (wintypes.HWND, ctypes.c_int)
-_user32.GetWindowLongW.restype = ctypes.c_long
-_user32.SetWindowLongW.argtypes = (wintypes.HWND, ctypes.c_int, ctypes.c_long)
-_user32.SetLayeredWindowAttributes.argtypes = (
-    wintypes.HWND,
-    wintypes.COLORREF,
-    ctypes.c_ubyte,
-    wintypes.DWORD,
-)
-_user32.SetWindowPos.argtypes = (
-    wintypes.HWND,
-    wintypes.HWND,
-    ctypes.c_int,
-    ctypes.c_int,
-    ctypes.c_int,
-    ctypes.c_int,
-    wintypes.UINT,
-)
-_user32.GetAsyncKeyState.argtypes = (ctypes.c_int,)
-_user32.GetAsyncKeyState.restype = ctypes.c_short
+    from ctypes import wintypes
+
+    _user32 = ctypes.windll.user32
+    # Spelled out because the defaults would truncate window handles to 32 bits on
+    # 64-bit Windows.
+    _user32.GetAncestor.argtypes = (wintypes.HWND, wintypes.UINT)
+    _user32.GetAncestor.restype = wintypes.HWND
+    _user32.GetWindowLongW.argtypes = (wintypes.HWND, ctypes.c_int)
+    _user32.GetWindowLongW.restype = ctypes.c_long
+    _user32.SetWindowLongW.argtypes = (wintypes.HWND, ctypes.c_int, ctypes.c_long)
+    _user32.SetLayeredWindowAttributes.argtypes = (
+        wintypes.HWND,
+        wintypes.COLORREF,
+        ctypes.c_ubyte,
+        wintypes.DWORD,
+    )
+    _user32.SetWindowPos.argtypes = (
+        wintypes.HWND,
+        wintypes.HWND,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_int,
+        wintypes.UINT,
+    )
+    _user32.GetAsyncKeyState.argtypes = (ctypes.c_int,)
+    _user32.GetAsyncKeyState.restype = ctypes.c_short
+
+
+    def _hwnd(root):
+        return _user32.GetAncestor(root.winfo_id(), _GA_ROOT)
+
+
+    def hide_from_taskbar(root):
+        root.attributes("-toolwindow", True)  # no taskbar button, no Alt+Tab entry
+
+
+    def make_click_through(root):
+        hwnd = _hwnd(root)
+        style = _user32.GetWindowLongW(hwnd, _GWL_EXSTYLE)
+        _user32.SetWindowLongW(
+            hwnd, _GWL_EXSTYLE, style | _WS_EX_LAYERED | _WS_EX_TRANSPARENT | _WS_EX_NOACTIVATE
+        )
+
+
+    def set_opacity(root, opacity):
+        _user32.SetLayeredWindowAttributes(_hwnd(root), 0, int(opacity * 255), _LWA_ALPHA)
+
+
+    def raise_above_all(root):
+        """Back above any topmost window raised since, without taking focus."""
+        _user32.SetWindowPos(
+            _hwnd(root), _HWND_TOPMOST, 0, 0, 0, 0, _SWP_NOSIZE | _SWP_NOMOVE | _SWP_NOACTIVATE
+        )
+
+
+    def hotkey_is_down():
+        """True while every key of the toggle shortcut is held at once."""
+        return all(_user32.GetAsyncKeyState(key) & _KEY_IS_DOWN for key in HOTKEY_KEYS)
+
+else:
+    # Linux: the same box as a window of X, which a Wayland desktop still shows
+    # through Xwayland. One that the window manager is told to leave alone
+    # (`overrideredirect`) stays where it is put, above the others and out of
+    # the taskbar, which no Wayland window of an app's own can ask for. There
+    # is no hide key: under Wayland an app does not see keys pressed elsewhere.
+    _SHAPE_INPUT = 2  # the part of a window that takes clicks, as against the part that is drawn
+    _x_display = None  # a connection of the widget's own; Tk does not lend its one
+
+
+    def hide_from_taskbar(root):
+        pass  # a window the window manager leaves alone has no button there
+
+
+    def make_click_through(root):
+        """An empty region for clicks, so every one falls to what is underneath;
+        Tk has no word for it. A box in the way of clicks is still better than
+        none, so a desktop without the libraries just keeps it."""
+        global _x_display
+        try:
+            x11, xfixes = ctypes.CDLL("libX11.so.6"), ctypes.CDLL("libXfixes.so.3")
+            # Spelled out because the defaults would truncate pointers and ids to 32 bits.
+            x11.XOpenDisplay.restype = ctypes.c_void_p
+            x11.XFlush.argtypes = (ctypes.c_void_p,)
+            xfixes.XFixesCreateRegion.restype = ctypes.c_ulong
+            xfixes.XFixesCreateRegion.argtypes = (ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int)
+            xfixes.XFixesSetWindowShapeRegion.argtypes = (
+                ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_ulong,
+            )
+            xfixes.XFixesDestroyRegion.argtypes = (ctypes.c_void_p, ctypes.c_ulong)
+            if _x_display is None:
+                _x_display = x11.XOpenDisplay(None)
+            nowhere = xfixes.XFixesCreateRegion(_x_display, None, 0)
+            # the window Tk draws in and the one it wraps around it
+            for window in {root.winfo_id(), int(root.wm_frame(), 16)}:
+                xfixes.XFixesSetWindowShapeRegion(_x_display, window, _SHAPE_INPUT, 0, 0, nowhere)
+            xfixes.XFixesDestroyRegion(_x_display, nowhere)
+            x11.XFlush(_x_display)
+        except Exception:
+            pass
+
+
+    def set_opacity(root, opacity):
+        root.attributes("-alpha", opacity)
+
+
+    def raise_above_all(root):
+        root.lift()
+
+
+    def hotkey_is_down():
+        return False
 
 
 def format_remaining(seconds):
@@ -124,18 +215,13 @@ def color_for(seconds):
     return COLOR_NORMAL
 
 
-def hotkey_is_down():
-    """True while every key of the toggle shortcut is held at once."""
-    return all(_user32.GetAsyncKeyState(key) & _KEY_IS_DOWN for key in HOTKEY_KEYS)
-
-
 class RemainingTimeWidget:
     def __init__(self):
         self.root = tk.Tk()
         self.root.overrideredirect(True)
         self.root.attributes("-alpha", OPACITY)
         self.root.attributes("-topmost", True)
-        self.root.attributes("-toolwindow", True)  # no taskbar button, no Alt+Tab entry
+        hide_from_taskbar(self.root)
         self.root.configure(bg="black")
 
         self.label = tk.Label(
@@ -159,21 +245,11 @@ class RemainingTimeWidget:
         self.root.after(RERAISE_INTERVAL_MS, self.keep_on_top)
         self.update_label()
 
-    def _hwnd(self):
-        return _user32.GetAncestor(self.root.winfo_id(), _GA_ROOT)
-
     def _apply_click_through(self):
-        hwnd = self._hwnd()
-        style = _user32.GetWindowLongW(hwnd, _GWL_EXSTYLE)
-        _user32.SetWindowLongW(
-            hwnd, _GWL_EXSTYLE, style | _WS_EX_LAYERED | _WS_EX_TRANSPARENT | _WS_EX_NOACTIVATE
-        )
-        # A layered window does not render until its alpha is set, and Tk only
-        # sets it for an opacity below 1.0.
-        self._set_opacity(OPACITY)
-
-    def _set_opacity(self, opacity):
-        _user32.SetLayeredWindowAttributes(self._hwnd(), 0, int(opacity * 255), _LWA_ALPHA)
+        make_click_through(self.root)
+        # On Windows a layered window does not render until its alpha is set,
+        # and Tk only sets it for an opacity below 1.0.
+        set_opacity(self.root, OPACITY)
 
     def _position_in_corner(self):
         # Let Tk lay the new text out first, or the width is the previous one
@@ -189,9 +265,7 @@ class RemainingTimeWidget:
         """Move the box back above any topmost window raised since, without
         taking focus and without showing it while hidden."""
         if not self.hidden:
-            _user32.SetWindowPos(
-                self._hwnd(), _HWND_TOPMOST, 0, 0, 0, 0, _SWP_NOSIZE | _SWP_NOMOVE | _SWP_NOACTIVATE
-            )
+            raise_above_all(self.root)
         self.root.after(RERAISE_INTERVAL_MS, self.keep_on_top)
 
     def check_hotkey(self):
@@ -251,7 +325,7 @@ class RemainingTimeWidget:
             color = color_for(remaining)
 
         self.label.config(text=text, fg=color, font=(FONT_FAMILY, size, "bold"))
-        self._set_opacity(opacity)
+        set_opacity(self.root, opacity)
         if not self.hidden:
             self._position_in_corner()
         self.root.after(POLL_INTERVAL_MS, self.update_label)
@@ -261,5 +335,6 @@ class RemainingTimeWidget:
 
 
 if __name__ == "__main__":
-    enter_code.make_shortcut(enter_code.START_MENU_SHORTCUT)  # the widget runs for children only
+    if sys.platform == "win32":
+        enter_code.make_shortcut(enter_code.START_MENU_SHORTCUT)  # the widget runs for children only
     RemainingTimeWidget().run()

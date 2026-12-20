@@ -1,16 +1,24 @@
 """Fixed at install: paths, intervals, the version. Settings are in settings.py."""
+import sys
 from pathlib import Path
 
 # The one place the version is written; release.ps1 tags from it. Shown on the
 # parent's page, nothing branches on it.
 MONITOR_VERSION = Path(__file__).with_name("VERSION").read_text(encoding="ascii").strip()
 
-# A child is a Windows account with `DATA_DIR/<child>/`, hidden from them, and
-# `SHARED_DIR/<child>/`, writable by every local account, so nothing in it is
+# A child is an account of the machine with `DATA_DIR/<child>/`, hidden from
+# them, and `SHARED_DIR/<child>/`, where the child writes, so nothing in it is
 # trusted. The installer creates both; every directory in DATA_DIR is a child.
-# The code is elsewhere, in a release folder under Program Files.
-DATA_DIR = Path(r"C:\ProgramData\Enoughy\data")
-SHARED_DIR = Path(r"C:\ProgramData\EnoughyShared")
+# The code is elsewhere, in a release folder under Program Files or /opt/enoughy.
+if sys.platform == "win32":
+    DATA_DIR = Path(r"C:\ProgramData\Enoughy\data")
+    SHARED_DIR = Path(r"C:\ProgramData\EnoughyShared")
+else:
+    # On Linux the shared folder is root's and the child owns only the file
+    # the codes go into: in a folder the child could write, a link planted
+    # under a name root writes to would aim that write at any file there is.
+    DATA_DIR = Path("/var/lib/enoughy/data")
+    SHARED_DIR = Path("/var/lib/enoughy/shared")
 CRASH_LOG_FILE = DATA_DIR / "crash.log"  # the monitor's own, so not under any child
 MAX_CRASH_LOG_BYTES = 1024 * 1024  # past this it becomes crash.log.old, replacing the last one
 

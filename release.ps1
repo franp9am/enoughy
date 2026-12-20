@@ -32,14 +32,18 @@ $password = Read-Host "Password for $KeyFile" -AsSecureString
 $cert = New-Object Security.Cryptography.X509Certificates.X509Certificate2($KeyFile, $password, [Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet)
 $public = New-Object Security.Cryptography.X509Certificates.X509Certificate2("$src\monitor\release_key.cer")
 if ($cert.Thumbprint -ne $public.Thumbprint) { throw "release_key.cer is not the public half of $KeyFile; no machine would accept the release." }
+# release_key.txt is what the machines check with: the same key's two numbers, in hex.
+$numbers = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPublicKey($public).ExportParameters($false)
+$hex = { param($bytes) ([BitConverter]::ToString($bytes) -replace '-', '').TrimStart('0').ToLower() }
+if (((Get-Content "$src\monitor\release_key.txt") -join ' ') -ne "$(& $hex $numbers.Modulus) $(& $hex $numbers.Exponent)") { throw "release_key.txt is not the key in release_key.cer; no machine would accept the release." }
 $key = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($cert)
 
 # Flat, whatever the repo's folders: the files a child's machine runs.
 $stage = Join-Path $env:TEMP "enoughy-release"
 if (Test-Path $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 New-Item -ItemType Directory "$stage\files" | Out-Null
-Copy-Item "$src\monitor\monitor.py", "$src\monitor\os_tooling.py", "$src\monitor\remote_sync.py", "$src\monitor\config.py", "$src\monitor\settings.py",
-          $VersionFile, "$src\monitor\update.ps1", "$src\monitor\release_key.cer", "$src\widget\remaining_time_widget.py", "$src\widget\enter_code.py" "$stage\files"
+Copy-Item "$src\monitor\monitor.py", "$src\monitor\os_tooling.py", "$src\monitor\os_windows.py", "$src\monitor\os_linux.py", "$src\monitor\remote_sync.py", "$src\monitor\config.py", "$src\monitor\settings.py",
+          $VersionFile, "$src\monitor\update.ps1", "$src\monitor\update.py", "$src\monitor\release_key.txt", "$src\widget\remaining_time_widget.py", "$src\widget\enter_code.py" "$stage\files"
 Add-Type -AssemblyName System.IO.Compression.FileSystem   # Compress-Archive would do the same; both write backslashes, which Expand-Archive reads
 $zip = "$stage\enoughy.zip"
 [IO.Compression.ZipFile]::CreateFromDirectory("$stage\files", $zip)

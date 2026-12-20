@@ -1,8 +1,9 @@
-"""update.ps1, launcher.ps1 and run_latest.py end to end, the setup's two
-folders, under Program Files and ProgramData, mirrored in tmp_path. The updater
-runs against a release served from a local HTTP server; the launcher runs with
-a stub monitor.py that writes down each start, and with a stub update.ps1 or
-the real one. Windows only, since both are PowerShell and the crypto is .NET."""
+"""launcher.ps1, update.ps1 with the update.py it calls, and run_latest.py end
+to end, the setup's two folders, under Program Files and ProgramData, mirrored
+in tmp_path. The updater runs against a release served from a local HTTP
+server; the launcher runs with a stub monitor.py that writes down each start,
+and with a stub update.ps1 or the real one. Windows only, since the launcher is
+PowerShell; the releases are signed with .NET, as release.ps1 signs."""
 import http.server
 import os
 import shutil
@@ -18,6 +19,9 @@ import pytest
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="the launcher is Windows only")
 
 REPO = Path(__file__).resolve().parent.parent
+# A release's config.py names the machine's folders, and update.py finds the
+# state by it; here it names the test's, three folders up from a release.
+MACHINE_CONFIG = "from pathlib import Path\nDATA_DIR = Path(__file__).parents[3] / 'ProgramData' / 'Enoughy' / 'data'\n"
 SHA256_PKCS1 = "[Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1"
 
 
@@ -37,18 +41,21 @@ X509 = "Security.Cryptography.X509Certificates"
 @pytest.fixture(scope="module")
 def keys(tmp_path_factory) -> dict:
     """A throwaway certificate: the private half in a PFX under PASSWORD signs
-    releases, the public half as a .cer goes next to the updater."""
+    releases, the public half goes next to the updater as release_key.txt,
+    its two numbers in hex, made as release.ps1 checks the real one."""
     d = tmp_path_factory.mktemp("keys")
-    pfx, cer = d / "release_key.pfx", d / "release_key.cer"
+    pfx, txt = d / "release_key.pfx", d / "release_key.txt"
     powershell(
         "$rsa = [Security.Cryptography.RSA]::Create(2048); "
         f"$req = New-Object {X509}.CertificateRequest('CN=test', $rsa, {SHA256_PKCS1}); "
         "$cert = $req.CreateSelfSigned((Get-Date), (Get-Date).AddYears(1)); "
         f"[IO.File]::WriteAllBytes($env:PFX, $cert.Export([{X509}.X509ContentType]::Pfx, $env:PASSWORD)); "
-        f"[IO.File]::WriteAllBytes($env:CER, $cert.Export([{X509}.X509ContentType]::Cert))",
-        PFX=str(pfx), CER=str(cer), PASSWORD=PASSWORD,
+        "$numbers = $rsa.ExportParameters($false); "
+        "$hex = { param($bytes) ([BitConverter]::ToString($bytes) -replace '-', '').TrimStart('0').ToLower() }; "
+        "[IO.File]::WriteAllText($env:TXT, \"$(& $hex $numbers.Modulus)`n$(& $hex $numbers.Exponent)`n\")",
+        PFX=str(pfx), TXT=str(txt), PASSWORD=PASSWORD,
     )
-    return {"pfx": pfx, "cer": cer}
+    return {"pfx": pfx, "txt": txt}
 
 
 def sign(zip_path: Path, pfx: Path) -> None:
@@ -63,16 +70,18 @@ def sign(zip_path: Path, pfx: Path) -> None:
 def make_release(served_dir: Path, version: str, keys: dict, monitor: str = "# new monitor\n", updater: bool = True) -> Path:
     """The layout release.ps1 builds: flat, a release folder's content, with
     the key and the updater, here the real one with a line added, since the
-    next update in a test runs it."""
+    next update in a test runs it. `updater` is the line of PowerShell the
+    launcher calls it through."""
     zip_path = served_dir / "enoughy.zip"
     with zipfile.ZipFile(zip_path, "w") as z:
         z.writestr("VERSION", version)
         z.writestr("monitor.py", monitor)
-        z.writestr("config.py", "# new\n")
+        z.writestr("config.py", MACHINE_CONFIG + "# new\n")
         z.writestr("remaining_time_widget.py", "# new widget\n")
+        z.writestr("update.py", (REPO / "monitor" / "update.py").read_text() + "# new updater\n")
         if updater:
-            z.writestr("update.ps1", (REPO / "monitor" / "update.ps1").read_text() + "# new updater\n")
-        z.write(keys["cer"], "release_key.cer")
+            z.write(REPO / "monitor" / "update.ps1", "update.ps1")
+        z.write(keys["txt"], "release_key.txt")
     sign(zip_path, keys["pfx"])
     return zip_path
 
@@ -95,16 +104,16 @@ def machine(tmp_path, keys):
     shutil.copy(REPO / "monitor" / "run_latest.py", program)
     (state / "UPDATE_MODE").write_text("auto")
     shutil.copy(REPO / "monitor" / "update.ps1", release)
-    shutil.copy(keys["cer"], release / "release_key.cer")
+    shutil.copy(REPO / "monitor" / "update.py", release)
+    shutil.copy(keys["txt"], release)
     (release / "VERSION").write_text("0.5.0")
     (release / "monitor.py").write_text("# old monitor\n")
-    (release / "config.py").write_text("# old\n")
+    (release / "config.py").write_text(MACHINE_CONFIG + "# old\n")
     return tmp_path
 
 
 def on(machine: Path) -> dict:
-    """The environment of a process on that machine: its own ProgramData,
-    which is where the updater looks for the state folder."""
+    """The environment of a process on that machine, with its own ProgramData."""
     return {**os.environ, "PROGRAMDATA": str(machine / "ProgramData")}
 
 
@@ -141,8 +150,8 @@ def run_update(machine: Path, url: str) -> dict:
         "releases": releases(machine),
         "version": (release / "VERSION").read_text(),
         "monitor": (release / "monitor.py").read_text(),
-        "config": (release / "config.py").read_text(),
-        "updater_updated": (release / "update.ps1").read_text().endswith("# new updater\n"),
+        "config": (release / "config.py").read_text().removeprefix(MACHINE_CONFIG),
+        "updater_updated": (release / "update.py").read_text().endswith("# new updater\n"),
         "log": log.read_text() if log.exists() else "",
         "fetched": (machine / STATE / "FETCHED").exists(),
         "left": sorted(p.name for p in (machine / PROGRAM).iterdir() if p.name in ("update.tmp", "enoughy.zip", "enoughy.zip.sig")),
@@ -245,6 +254,7 @@ BRINGS_0_6_0 = (  # what the updater does, in short: a newer release folder appe
     "if (-not (Test-Path \"$PSScriptRoot\\..\\v0.6.0\")) { Copy-Item $PSScriptRoot \"$PSScriptRoot\\..\\v0.6.0\" -Recurse }\n"
 )
 RELEASES_URL = "https://github.com/franp9am/enoughy/releases/latest/download"  # the updater's own default
+CALLS_UPDATE_PY = (REPO / "monitor" / "update.ps1").read_text()
 
 
 def launcher_starts(machine: Path, monitor: str, updater: str, count: int, meanwhile=None, folders=("v0.5.0",), settle=3) -> list:
@@ -283,9 +293,10 @@ def test_the_launcher_restarts_the_monitor_from_the_release_the_updater_brought(
 def test_the_launcher_and_the_updater_together_bring_a_release_and_remove_the_one_before(machine, server, keys):
     monitor = STUB_MONITOR + "time.sleep(60)\n"
     make_release(server["dir"], "0.6.0", keys, monitor)
-    updater = (REPO / "monitor" / "update.ps1").read_text()
+    updater = (REPO / "monitor" / "update.py").read_text()
     assert RELEASES_URL in updater  # or the next line leaves it fetching from GitHub
-    starts = launcher_starts(machine, monitor, updater.replace(RELEASES_URL, server["url"]), count=2, settle=10)
+    (machine / PROGRAM / "v0.5.0" / "update.py").write_text(updater.replace(RELEASES_URL, server["url"]))
+    starts = launcher_starts(machine, monitor, CALLS_UPDATE_PY, count=2, settle=10)
     assert starts == ["v0.5.0", "v0.6.0"]
     assert releases(machine) == ["v0.6.0"]  # the new release's updater, at its first run
 

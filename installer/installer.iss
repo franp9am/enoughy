@@ -65,12 +65,15 @@ Source: "..\monitor\launcher.ps1";    DestDir: "{app}"
 Source: "..\monitor\run_latest.py";   DestDir: "{app}"
 Source: "..\monitor\monitor.py";      DestDir: "{#ReleaseDir}"
 Source: "..\monitor\os_tooling.py";   DestDir: "{#ReleaseDir}"
+Source: "..\monitor\os_windows.py";   DestDir: "{#ReleaseDir}"
+Source: "..\monitor\os_linux.py";     DestDir: "{#ReleaseDir}"
 Source: "..\monitor\remote_sync.py";  DestDir: "{#ReleaseDir}"
 Source: "..\monitor\config.py";       DestDir: "{#ReleaseDir}"
 Source: "..\monitor\settings.py";     DestDir: "{#ReleaseDir}"
 Source: "..\monitor\VERSION";         DestDir: "{#ReleaseDir}"
 Source: "..\monitor\update.ps1";      DestDir: "{#ReleaseDir}"
-Source: "..\monitor\release_key.cer"; DestDir: "{#ReleaseDir}"
+Source: "..\monitor\update.py";       DestDir: "{#ReleaseDir}"
+Source: "..\monitor\release_key.txt"; DestDir: "{#ReleaseDir}"
 Source: "..\widget\remaining_time_widget.py"; DestDir: "{#ReleaseDir}"
 Source: "..\widget\enter_code.py";            DestDir: "{#ReleaseDir}"
 ; Only run at the end of the install, for the QR code of the codes page; never installed.
@@ -298,6 +301,7 @@ begin
   if not (FileExists(Python) and FileExists(ChildDataDir + '\settings.json')) then Exit;
   ExtractTemporaryFile('settings.py');
   ExtractTemporaryFile('os_tooling.py');
+  ExtractTemporaryFile('os_windows.py');   // os_tooling imports it
   OutFile := ExpandConstant('{tmp}\basics.txt');
   if Exec(Python, ExpandConstant('"{tmp}\settings.py" show "') + ChildDataDir + '\settings.json" "' + OutFile + '"',
        ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0)

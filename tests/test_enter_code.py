@@ -1,4 +1,8 @@
 """The "Extra time" dialog's one step without a window: handing the code over."""
+import sys
+
+import pytest
+
 import enter_code
 
 
@@ -20,6 +24,7 @@ def test_an_account_the_setup_never_saw_gets_no_folder(tmp_path):
     assert not (tmp_path / "parent").exists()
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="a Start menu shortcut is Windows only")
 def test_the_shortcut_opens_this_dialog_through_the_starter_with_the_windowless_python(tmp_path):
     shortcut = tmp_path / "Start Menu" / "Extra time.lnk"
     shortcut.parent.mkdir()
