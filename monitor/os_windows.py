@@ -1,7 +1,10 @@
-"""Windows: the session API for who is at the screen, a message box, shutdown.exe."""
+"""Windows: the session API for who is at the screen, a message box, shutdown.exe,
+PowerShell for a download."""
 import ctypes
+import os
 import subprocess
 from ctypes import wintypes
+from pathlib import Path
 from typing import Optional
 
 WTS_CURRENT_SERVER = None  # the C macro is a null handle, and ctypes passes None as one
@@ -13,6 +16,7 @@ MESSAGE_BOX_OK = 0
 NO_TIMEOUT = 0
 WAIT_FOR_CLICK = False
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+DOWNLOAD_TIMEOUT_SECONDS = 120  # for the whole of it; the launcher waits meanwhile
 # None off windows, so importing this module never breaks tests of the pure logic
 _wtsapi32 = ctypes.WinDLL("wtsapi32", use_last_error=True) if hasattr(ctypes, "WinDLL") else None
 
@@ -130,6 +134,21 @@ def order_shutdown(delay_seconds: int) -> None:
 
 def abort_shutdown() -> None:
     subprocess.run(["shutdown", "/a"], creationflags=CREATE_NO_WINDOW)
+
+
+def download(url: str, target: Path) -> None:
+    """Raises ConnectionError when it does not come. By PowerShell, since Python
+    trusts only the root certificates Windows has already, while a connection
+    of Windows' own fetches a missing one."""
+    script = "Invoke-WebRequest -UseBasicParsing -TimeoutSec 30 -Uri $env:DOWNLOAD_URL -OutFile $env:DOWNLOAD_TARGET"
+    try:
+        subprocess.run(
+            ["powershell", "-NoProfile", "-Command", script],
+            env={**os.environ, "DOWNLOAD_URL": url, "DOWNLOAD_TARGET": str(target)},
+            capture_output=True, check=True, timeout=DOWNLOAD_TIMEOUT_SECONDS, creationflags=CREATE_NO_WINDOW,
+        )
+    except subprocess.SubprocessError as error:
+        raise ConnectionError(f"no {url}") from error
 
 
 # --- legacy ---

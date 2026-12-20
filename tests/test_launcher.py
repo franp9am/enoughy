@@ -22,6 +22,7 @@ REPO = Path(__file__).resolve().parent.parent
 # A release's config.py names the machine's folders, and update.py finds the
 # state by it; here it names the test's, three folders up from a release.
 MACHINE_CONFIG = "from pathlib import Path\nDATA_DIR = Path(__file__).parents[3] / 'ProgramData' / 'Enoughy' / 'data'\n"
+OS_MODULES = [REPO / "monitor" / name for name in ("os_tooling.py", "os_windows.py", "os_linux.py")]  # update.py downloads by them
 SHA256_PKCS1 = "[Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1"
 
 
@@ -81,6 +82,8 @@ def make_release(served_dir: Path, version: str, keys: dict, monitor: str = "# n
         z.writestr("update.py", (REPO / "monitor" / "update.py").read_text() + "# new updater\n")
         if updater:
             z.write(REPO / "monitor" / "update.ps1", "update.ps1")
+        for module in OS_MODULES:
+            z.write(module, module.name)
         z.write(keys["txt"], "release_key.txt")
     sign(zip_path, keys["pfx"])
     return zip_path
@@ -104,7 +107,8 @@ def machine(tmp_path, keys):
     shutil.copy(REPO / "monitor" / "run_latest.py", program)
     (state / "UPDATE_MODE").write_text("auto")
     shutil.copy(REPO / "monitor" / "update.ps1", release)
-    shutil.copy(REPO / "monitor" / "update.py", release)
+    for file in (REPO / "monitor" / "update.py", *OS_MODULES):
+        shutil.copy(file, release)
     shutil.copy(keys["txt"], release)
     (release / "VERSION").write_text("0.5.0")
     (release / "monitor.py").write_text("# old monitor\n")

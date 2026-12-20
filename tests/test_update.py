@@ -23,6 +23,7 @@ REPO = Path(__file__).resolve().parent.parent
 # A release's config.py names the machine's folders, and the updater finds the
 # state by it; in a test it names the test's.
 MACHINE_CONFIG = "from pathlib import Path\nDATA_DIR = Path(__file__).parent.parent.parent / 'state' / 'data'\n"
+OS_MODULES = [REPO / "monitor" / name for name in ("os_tooling.py", "os_windows.py", "os_linux.py")]  # the updater downloads by them
 
 
 def openssl(*arguments) -> None:
@@ -61,6 +62,7 @@ def make_release(served_dir: Path, version: str, keys: dict, monitor: str = "# n
         "update.py": (REPO / "monitor" / "update.py").read_text() + "# new updater\n",
         "update.ps1": "# the line that calls update.py\n",
         "release_key.txt": keys["txt"].read_text(),
+        **{module.name: module.read_text() for module in OS_MODULES},
     }
     with zipfile.ZipFile(zip_path, "w") as z:
         for name, content in files.items():
@@ -79,7 +81,8 @@ def machine(tmp_path, keys):
     (state / "data").mkdir(parents=True)
     (state / "UPDATE_MODE").write_text("auto")
     shutil.copy(REPO / "monitor" / "launcher.py", program)
-    shutil.copy(REPO / "monitor" / "update.py", release)
+    for file in (REPO / "monitor" / "update.py", *OS_MODULES):
+        shutil.copy(file, release)
     shutil.copy(keys["txt"], release)
     (release / "VERSION").write_text("0.5.0")
     (release / "monitor.py").write_text("# old monitor\n")

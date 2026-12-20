@@ -1,14 +1,15 @@
-"""What the monitor asks of the operating system: who is at the screen, a
-message for the child, the shutdown and calling it off. Each system answers in
-a module of its own, and the rest of the code knows only this one."""
+"""What the monitor and the updater ask of the operating system: who is at the
+screen, a message for the child, the shutdown and calling it off, a download.
+Each system answers in a module of its own, and the rest of the code knows only
+this one."""
 import os
 import sys
 from pathlib import Path
 
 if sys.platform == "win32":
-    from os_windows import abort_shutdown, another_user_at_screen, notify, order_shutdown, user_logged_in
+    from os_windows import abort_shutdown, another_user_at_screen, download, notify, order_shutdown, user_logged_in
 else:
-    from os_linux import abort_shutdown, another_user_at_screen, notify, order_shutdown, user_logged_in
+    from os_linux import abort_shutdown, another_user_at_screen, download, notify, order_shutdown, user_logged_in
 
 
 def write_atomically(target: Path, text: str) -> None:

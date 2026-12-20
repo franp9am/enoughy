@@ -3,11 +3,16 @@ for who is at the screen, the desktop's notifications for a message, a
 transient timer for the shutdown's countdown. The monitor runs as root."""
 import pwd
 import subprocess
+import urllib.request
+from http.client import HTTPException
+from pathlib import Path
 from typing import Optional
 
 SHUTDOWN_UNIT = "enoughy-shutdown"  # the countdown: a timer and the service it starts
 COMMAND_TIMEOUT_SECONDS = 10  # a tool that hangs must not stall the check loop
 SESSION_PROPERTIES = ("Name", "Class", "Active", "LockedHint", "Remote")
+DOWNLOAD_TIMEOUT_SECONDS = 30
+MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024  # a release is a few dozen kilobytes; more is no release
 
 
 def _run(command: list) -> subprocess.CompletedProcess:
@@ -98,3 +103,15 @@ def abort_shutdown() -> None:
     """Fails without a word when no shutdown is ordered."""
     _run(["systemctl", "stop", f"{SHUTDOWN_UNIT}.timer", f"{SHUTDOWN_UNIT}.service"])
     _run(["systemctl", "reset-failed", f"{SHUTDOWN_UNIT}.timer", f"{SHUTDOWN_UNIT}.service"])
+
+
+def download(url: str, target: Path) -> None:
+    """Raises ConnectionError when it does not come."""
+    try:
+        with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT_SECONDS) as answer:
+            content = answer.read(MAX_DOWNLOAD_BYTES + 1)
+    except (OSError, HTTPException) as error:
+        raise ConnectionError(f"no {url}") from error
+    if len(content) > MAX_DOWNLOAD_BYTES:
+        raise ValueError(f"{url} is too large to be a release")
+    target.write_bytes(content)

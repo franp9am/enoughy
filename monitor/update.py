@@ -12,29 +12,22 @@ import hashlib
 import re
 import shutil
 import sys
-import urllib.request
 import zipfile
-from http.client import HTTPException
 from pathlib import Path
 
+import os_tooling
 from config import DATA_DIR
 
 RELEASES_URL = "https://github.com/franp9am/enoughy/releases/latest/download"
 RELEASE = Path(__file__).resolve().parent  # the folder this updater came in
 STATE_DIR = DATA_DIR.parent  # what outlives a release: UPDATE_MODE and FETCHED, beside the children's data
-DOWNLOAD_TIMEOUT_SECONDS = 30
-MAX_DOWNLOAD_BYTES = 20 * 1024 * 1024  # a release is a few dozen kilobytes; more is no release
 RELEASE_FOLDER_NAME = re.compile(r"v\d+(\.\d+){1,3}")
-# Without these a release would be the last one a machine takes: the updater,
-# the line of PowerShell the launcher of Windows calls it through, and the key
-# the release after it is checked with.
-MUST_BRING = ("update.py", "update.ps1", "release_key.txt")
+# Without these a release would be the last one a machine takes: the updater
+# with what it imports, the line of PowerShell the launcher of Windows calls it
+# through, and the key the release after it is checked with.
+MUST_BRING = ("update.py", "config.py", "os_tooling.py", "os_windows.py", "os_linux.py", "update.ps1", "release_key.txt")
 # What stands before the hash in a signature of SHA-256, by PKCS #1.
 SHA256_DIGEST_INFO = bytes.fromhex("3031300d060960864801650304020105000420")
-
-
-class NoConnection(Exception):
-    """No network, as at boot, or no release to reach: nothing to log."""
 
 
 def parse_version(text: str) -> tuple:
@@ -53,17 +46,6 @@ def remove_releases_before(current: tuple, root: Path) -> None:
     for folder in root.iterdir():
         if folder.is_dir() and RELEASE_FOLDER_NAME.fullmatch(folder.name) and parse_version(folder.name[1:]) < current:
             shutil.rmtree(folder, ignore_errors=True)
-
-
-def download(url: str, target: Path) -> None:
-    try:
-        with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT_SECONDS) as answer:
-            content = answer.read(MAX_DOWNLOAD_BYTES + 1)
-    except (OSError, HTTPException) as error:
-        raise NoConnection() from error
-    if len(content) > MAX_DOWNLOAD_BYTES:
-        raise ValueError(f"{url} is too large to be a release")
-    target.write_bytes(content)
 
 
 def public_key(key_file: Path) -> tuple:
@@ -114,10 +96,10 @@ def update(release: Path, state_dir: Path, url: str, today: str) -> None:
         return
 
     try:
-        download(f"{url}/enoughy.zip", zip_file)
-        download(f"{url}/enoughy.zip.sig", signature_file)
-    except NoConnection:
-        return  # quietly, the next run tries again
+        os_tooling.download(f"{url}/enoughy.zip", zip_file)
+        os_tooling.download(f"{url}/enoughy.zip.sig", signature_file)
+    except ConnectionError:
+        return  # no network, as at boot, or no release to reach: quietly, the next run tries again
 
     key = public_key(release / "release_key.txt")
     if not signature_matches(zip_file.read_bytes(), signature_file.read_bytes(), key):

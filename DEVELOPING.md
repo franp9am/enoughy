@@ -170,8 +170,8 @@ under `data\`, which only the setup creates.
 The server's environment runs the whole suite, since the server tests drive the
 app in-process and need its packages; the monitor tests need none.
 
-Untested on purpose: `os_windows` (needs real Windows sessions), `main()` and the
-widget's Tk part. `os_linux` is tested against a pretended logind and systemd; the real
+Untested on purpose: `os_windows` but for its download (needs real Windows sessions),
+`main()` and the widget's Tk part. `os_linux` is tested against a pretended logind and systemd; the real
 ones, like the setup script, are tried by hand.
 
 ## Linux
@@ -180,11 +180,12 @@ A first version, on the branch `linux`, tried on Fedora with GNOME and Hyprland:
 messages, the codes, the dashboard, the widget and the updates.
 
 `monitor/os_tooling.py` is all the rest of the code knows of the system; it takes its
-five answers from `os_windows.py` or `os_linux.py`. The Linux one asks systemd alone, so
+six answers from `os_windows.py` or `os_linux.py`. The Linux one asks systemd alone, so
 it is not Fedora's: logind for who is at the screen, where a session counts when it is a
 user's, in the foreground and not locked; `notify-send` as the child for a message; a
 transient timer, `enoughy-shutdown`, for the shutdown's countdown, which the child
-cannot stop.
+cannot stop. The sixth is the updater's download: by PowerShell on Windows, since Python
+never fetches a root certificate that Windows lacks, and by Python itself on Linux.
 
 A locked screen counts as time, unlike on Windows. logind lets a session's own user
 mark it as locked, with one command and no password, and no setting forbids it, so a
@@ -248,9 +249,9 @@ and the updater. Never the launcher or the starter: those, Python and the schedu
 tasks change only by running the setup again. A release whose updater is broken
 cuts its machines off until the setup is run there, so the launcher test installs a
 second release with the updater the first one brought, and `update.py` refuses a newer
-release that lacks `update.py`, `update.ps1` or the key.
+release that lacks `update.py`, a module it imports, `update.ps1` or the key.
 
-`update.py` uses Python's own library alone, so it checks the signature by hand: the
+`update.py` installs no package, so it checks the signature by hand: the
 padded block is built and compared whole, against the key in `release_key.txt`, its
 modulus and its exponent, a line of hex each. A machine checks a release with the key
 of the release it runs, never with the one that comes. `release_key.cer` is the same
