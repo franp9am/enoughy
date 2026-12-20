@@ -41,8 +41,8 @@ def keys(tmp_path_factory) -> dict:
 
 
 def key_numbers(*source) -> str:
-    """The modulus and the exponent as openssl reads them out of a key or a
-    certificate, in release_key.txt's form."""
+    """The modulus and the exponent as openssl reads them out of a key, in
+    release_key.txt's form."""
     text = subprocess.run(["openssl", *map(str, source), "-noout", "-text", "-modulus"],
                           check=True, capture_output=True, text=True).stdout
     modulus = re.search(r"^Modulus=([0-9A-F]+)$", text, re.M).group(1)
@@ -242,11 +242,8 @@ def test_a_release_with_a_file_that_leads_out_of_its_folder_is_refused(tmp_path)
     assert not (tmp_path / "launcher.py").exists()
 
 
-def test_the_key_the_machines_check_with_is_the_one_in_the_certificate_release_ps1_checks():
-    """release_key.txt goes into every release; release_key.cer stays in the
-    repo, where release.ps1 holds the signing key against it."""
-    in_certificate = key_numbers("x509", "-inform", "DER", "-in", REPO / "monitor" / "release_key.cer")
-    assert (REPO / "monitor" / "release_key.txt").read_text() == in_certificate
+def test_the_key_the_machines_check_with_is_whole():
+    """That it is the signing key's own half, release.ps1 checks."""
     modulus, exponent = update.public_key(REPO / "monitor" / "release_key.txt")
     assert modulus.bit_length() == 3072 and exponent == 65537
 

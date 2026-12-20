@@ -254,10 +254,9 @@ release that lacks `update.py`, a module it imports, `update.ps1` or the key.
 `update.py` installs no package, so it checks the signature by hand: the
 padded block is built and compared whole, against the key in `release_key.txt`, its
 modulus and its exponent, a line of hex each. A machine checks a release with the key
-of the release it runs, never with the one that comes. `release_key.cer` is the same
-key as a certificate and stays in the repo, not in a release: `release.ps1` holds the
-signing key against it, and the `.txt` against both; a test does the latter too. The
-releases 1.4.0 to 1.4.3 check with the `.cer` they brought themselves, by an
+of the release it runs, never with the one that comes. `release.ps1`
+refuses to sign with a key that `release_key.txt` is not the public half of. The
+releases 1.4.0 to 1.4.3 check with a `release_key.cer` they brought themselves, by an
 `update.ps1` that was the whole updater then.
 
 Installs up to 1.3.2 have everything under `C:\ProgramData`, the monitor's files in

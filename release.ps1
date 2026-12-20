@@ -6,7 +6,7 @@
 #
 # The bypass is for a window whose policy refuses scripts.
 #
-# Needs the private key (release_key.cer is its public half), a logged-in gh,
+# Needs the private key (release_key.txt is its public half), a logged-in gh,
 # Inno Setup's iscc on the PATH and, for the exe's signature, SimplySign Desktop
 # connected. Lose the key and no installed machine updates without a visit.
 param(
@@ -30,12 +30,10 @@ Set-Content $VersionFile $Version -Encoding ascii -NoNewline
 
 $password = Read-Host "Password for $KeyFile" -AsSecureString
 $cert = New-Object Security.Cryptography.X509Certificates.X509Certificate2($KeyFile, $password, [Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet)
-$public = New-Object Security.Cryptography.X509Certificates.X509Certificate2("$src\monitor\release_key.cer")
-if ($cert.Thumbprint -ne $public.Thumbprint) { throw "release_key.cer is not the public half of $KeyFile; no machine would accept the release." }
-# release_key.txt is what the machines check with: the same key's two numbers, in hex.
-$numbers = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPublicKey($public).ExportParameters($false)
+# release_key.txt is what the machines check with: the key's two public numbers, in hex.
+$numbers = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPublicKey($cert).ExportParameters($false)
 $hex = { param($bytes) ([BitConverter]::ToString($bytes) -replace '-', '').TrimStart('0').ToLower() }
-if (((Get-Content "$src\monitor\release_key.txt") -join ' ') -ne "$(& $hex $numbers.Modulus) $(& $hex $numbers.Exponent)") { throw "release_key.txt is not the key in release_key.cer; no machine would accept the release." }
+if (((Get-Content "$src\monitor\release_key.txt") -join ' ') -ne "$(& $hex $numbers.Modulus) $(& $hex $numbers.Exponent)") { throw "release_key.txt is not the public half of $KeyFile; no machine would accept the release." }
 $key = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($cert)
 
 # Flat, whatever the repo's folders: the files a child's machine runs.
