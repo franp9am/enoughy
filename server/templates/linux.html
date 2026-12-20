@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Linux &middot; Enoughy{% endblock %}
+{% block description %}Install Enoughy on a child's Linux computer: one command in a terminal.{% endblock %}
+{% block style %}
+<style>
+  /* a reading page, as the one for Windows */
+  .page { max-width: 42rem; }
+  h1 { margin: 0; min-height: 0; }
+  h2 { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; font-size: 1.9rem; margin: .5rem 0 1rem; }
+  .page p { font-size: .95rem; line-height: 1.55; color: #555; }
+  .page a { color: #1a1a1a; }
+  .command { padding: .9rem 1rem; border-radius: 8px; background: #f0f0f0; }
+  .command code { display: block; font-size: .95rem; line-height: 1.5; overflow-wrap: anywhere; user-select: all; }
+  .command button {
+    margin-top: .8rem; padding: .45rem 1.2rem; border-radius: 6px; cursor: pointer;
+    border: 1px solid #1a1a1a; background: #1a1a1a; color: #fff; font-size: .9rem; font-family: inherit;
+  }
+  .steps { margin: 1.6rem 0; padding-left: 1.4rem; list-style: "\2013\00a0\00a0"; font-size: 1.05rem; line-height: 1.45; color: #444; }
+  .steps li { margin: 0 0 .6rem; }
+  .steps li::marker { color: #999; }
+  .page .back { display: inline-block; margin-bottom: .8rem; font-size: .9rem; color: #666; text-decoration: none; }
+  .page .back:hover { color: #1a1a1a; }
+</style>
+{% endblock %}
+{% block heading %}{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('intro') }}">&larr; Enoughy</a>
+<h2>Install on Linux (experimental)</h2>
+<p>Tested on Fedora and Ubuntu. On the child's computer, logged in as yourself, paste this into a terminal:</p>
+<div class="command">
+  <code id="command">{{ command }}</code>
+  <button type="button" onclick="copy(this)">Copy</button>
+</div>
+<ul class="steps">
+  <li>Have the setup code from <a href="{{ url_for('parent_page') }}">your page</a> ready, or leave it empty for offline mode.</li>
+  <li>Pick the child's own account, not yours. It should not be an administrator.</li>
+  <li>At the end, log in as the child. The time left shows in the corner.</li>
+  <li>A locked screen counts as time, so let the computer fall asleep by itself when nobody uses it.</li>
+</ul>
+{% endblock %}
+{% block script %}
+<script>
+  function copy(button) {
+    navigator.clipboard.writeText(document.getElementById("command").textContent).then(() => {
+      button.textContent = "Copied";
+      setTimeout(() => button.textContent = "Copy", 1500);
+    });
+  }
+</script>
+{% endblock %}

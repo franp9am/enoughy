@@ -43,6 +43,9 @@ CONTACT_EMAIL = "peter.franek@gmail.com"
 # that page, since it is typed on the child's computer, not clicked.
 INSTALLER_URL = "https://github.com/franp9am/enoughy/releases/latest/download/enoughy-setup.exe"
 
+# The command on enoughy.com/linux, the same as in the README.
+LINUX_COMMAND = 'sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/main/linux/get.sh)" - main'
+
 # The public pages, the ones worth finding by a search. The front page is
 # listed as /, where a stranger meets it; /intro is the same page for a parent.
 # /cs is the front page in Czech.
@@ -391,6 +394,15 @@ def install(request: Request) -> HTMLResponse:
             "installer_url": INSTALLER_URL,
             "on_windows": "Windows" in request.headers.get("user-agent", ""),
         },
+    )
+
+
+@app.head("/linux")
+@app.get("/linux")
+def linux(request: Request) -> HTMLResponse:
+    """The setup for Linux: the command, too long to type, to copy on the child's computer."""
+    return templates.TemplateResponse(
+        request, "linux.html", {"parent": parent_if_logged_in(request), "command": LINUX_COMMAND}
     )
 
 

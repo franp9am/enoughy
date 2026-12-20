@@ -39,8 +39,8 @@
   which now runs `update.py` behind `update.ps1`; the new check of
   `release_key.txt` in `release.ps1`; the setup, the monitor and the widget,
   whose Windows calls were moved into `os_windows.py` and a block of the widget.
-* at the first release with Linux in it: `- main` off the end of the README's install
-  command, which then installs the release.
+* at the first release with Linux in it: `- main` off the end of the install command,
+  in the README and in `server/app.py`, which then installs the release.
 * on a real machine, since the VM cannot sleep: the time stands still during sleep.
 * tried on Fedora only, with GNOME and with Hyprland. On Omarchy: whether the widget
   starts by itself, the messages, and the packages the setup fetches by pacman.
