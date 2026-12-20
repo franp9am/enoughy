@@ -62,7 +62,7 @@ def make_release(served_dir: Path, version: str, keys: dict, monitor: str = "# n
         "update.py": (REPO / "monitor" / "update.py").read_text() + "# new updater\n",
         "update.ps1": "# the line that calls update.py\n",
         "release_key.txt": keys["txt"].read_text(),
-        **{module.name: module.read_text() for module in OS_MODULES},
+        **{module.name: module.read_text(encoding="utf-8") for module in OS_MODULES},
     }
     with zipfile.ZipFile(zip_path, "w") as z:
         for name, content in files.items():
