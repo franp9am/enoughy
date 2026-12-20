@@ -61,21 +61,11 @@ AlwaysRestart=yes
 SetupLogging=yes
 
 [Files]
-Source: "..\monitor\launcher.ps1";    DestDir: "{app}"
-Source: "..\monitor\run_latest.py";   DestDir: "{app}"
-Source: "..\monitor\monitor.py";      DestDir: "{#ReleaseDir}"
-Source: "..\monitor\os_tooling.py";   DestDir: "{#ReleaseDir}"
-Source: "..\monitor\os_windows.py";   DestDir: "{#ReleaseDir}"
-Source: "..\monitor\os_linux.py";     DestDir: "{#ReleaseDir}"
-Source: "..\monitor\remote_sync.py";  DestDir: "{#ReleaseDir}"
-Source: "..\monitor\config.py";       DestDir: "{#ReleaseDir}"
-Source: "..\monitor\settings.py";     DestDir: "{#ReleaseDir}"
-Source: "..\monitor\VERSION";         DestDir: "{#ReleaseDir}"
-Source: "..\monitor\update.ps1";      DestDir: "{#ReleaseDir}"
-Source: "..\monitor\update.py";       DestDir: "{#ReleaseDir}"
-Source: "..\monitor\release_key.txt"; DestDir: "{#ReleaseDir}"
-Source: "..\widget\remaining_time_widget.py"; DestDir: "{#ReleaseDir}"
-Source: "..\widget\enter_code.py";            DestDir: "{#ReleaseDir}"
+Source: "..\launcher\launcher.ps1";  DestDir: "{app}"
+Source: "..\launcher\run_latest.py"; DestDir: "{app}"
+; A release folder is all the files of these two, in release.ps1's zip and on Linux too.
+Source: "..\monitor\*"; DestDir: "{#ReleaseDir}"
+Source: "..\widget\*";  DestDir: "{#ReleaseDir}"
 ; Only run at the end of the install, for the QR code of the codes page; never installed.
 Source: "qrcodegen.py"; Flags: dontcopy
 Source: "qr_bmp.py";    Flags: dontcopy

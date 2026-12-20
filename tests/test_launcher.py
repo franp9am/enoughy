@@ -103,8 +103,8 @@ def machine(tmp_path, keys):
     (state / "data").mkdir(parents=True)
     import _winapi
     _winapi.CreateJunction(sys.base_prefix, str(program / "python"))
-    shutil.copy(REPO / "monitor" / "launcher.ps1", program)
-    shutil.copy(REPO / "monitor" / "run_latest.py", program)
+    shutil.copy(REPO / "launcher" / "launcher.ps1", program)
+    shutil.copy(REPO / "launcher" / "run_latest.py", program)
     (state / "UPDATE_MODE").write_text("auto")
     shutil.copy(REPO / "monitor" / "update.ps1", release)
     for file in (REPO / "monitor" / "update.py", *OS_MODULES):

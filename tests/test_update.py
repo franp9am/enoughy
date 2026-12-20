@@ -80,7 +80,7 @@ def machine(tmp_path, keys):
     release.mkdir(parents=True)
     (state / "data").mkdir(parents=True)
     (state / "UPDATE_MODE").write_text("auto")
-    shutil.copy(REPO / "monitor" / "launcher.py", program)
+    shutil.copy(REPO / "launcher" / "launcher.py", program)
     for file in (REPO / "monitor" / "update.py", *OS_MODULES):
         shutil.copy(file, release)
     shutil.copy(keys["txt"], release)

@@ -36,12 +36,21 @@ $hex = { param($bytes) ([BitConverter]::ToString($bytes) -replace '-', '').TrimS
 if (((Get-Content "$src\monitor\release_key.txt") -join ' ') -ne "$(& $hex $numbers.Modulus) $(& $hex $numbers.Exponent)") { throw "release_key.txt is not the public half of $KeyFile; no machine would accept the release." }
 $key = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($cert)
 
-# Flat, whatever the repo's folders: the files a child's machine runs.
+# Flat, whatever the repo's folders: the files a child's machine runs, which are
+# all those of monitor and widget, without the folders in them (__pycache__).
 $stage = Join-Path $env:TEMP "enoughy-release"
 if (Test-Path $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 New-Item -ItemType Directory "$stage\files" | Out-Null
-Copy-Item "$src\monitor\monitor.py", "$src\monitor\os_tooling.py", "$src\monitor\os_windows.py", "$src\monitor\os_linux.py", "$src\monitor\remote_sync.py", "$src\monitor\config.py", "$src\monitor\settings.py",
-          $VersionFile, "$src\monitor\update.ps1", "$src\monitor\update.py", "$src\monitor\release_key.txt", "$src\widget\remaining_time_widget.py", "$src\widget\enter_code.py" "$stage\files"
+Get-ChildItem "$src\monitor", "$src\widget" -File | Copy-Item -Destination "$stage\files"
+
+# They have to start with nothing else around. -B: no __pycache__, since no machine takes a zip with a folder in it.
+& "$src\installer\build-python.ps1"
+Push-Location "$stage\files"
+& "$src\installer\build\python\python.exe" -B -c "import monitor, update, remaining_time_widget, enter_code"
+Pop-Location
+if ($LASTEXITCODE -ne 0) { throw "The files of the release do not start; is one missing?" }
+if (Get-ChildItem "$stage\files" -Directory) { throw "The release has a folder in it; no machine would take it." }
+
 Add-Type -AssemblyName System.IO.Compression.FileSystem   # Compress-Archive would do the same; both write backslashes, which Expand-Archive reads
 $zip = "$stage\enoughy.zip"
 [IO.Compression.ZipFile]::CreateFromDirectory("$stage\files", $zip)
@@ -49,7 +58,6 @@ $signature = $key.SignData([IO.File]::ReadAllBytes($zip), [Security.Cryptography
 [IO.File]::WriteAllBytes("$zip.sig", $signature)
 
 # The setup exe, before the commit, so that a failed build leaves nothing pushed.
-& "$src\installer\build-python.ps1"
 iscc /Q "$src\installer\installer.iss"
 if ($LASTEXITCODE -ne 0) { throw "iscc could not build the setup exe." }
 $exe = "$src\installer\dist\enoughy-setup.exe"

@@ -95,17 +95,11 @@ fi
 # --- the code ---
 
 install -d -m 755 "$CODE_DIR" "$RELEASE_DIR"
-# A release folder, whole, as a release's zip brings it: the files of Windows
-# too, which nothing here runs. The launcher and the starter stay beside it,
-# and no release replaces them.
-install -m 644 \
-    "$REPO/monitor/monitor.py" "$REPO/monitor/os_tooling.py" "$REPO/monitor/os_windows.py" \
-    "$REPO/monitor/os_linux.py" "$REPO/monitor/remote_sync.py" "$REPO/monitor/config.py" \
-    "$REPO/monitor/settings.py" "$REPO/monitor/VERSION" "$REPO/monitor/update.ps1" \
-    "$REPO/monitor/update.py" "$REPO/monitor/release_key.txt" \
-    "$REPO/widget/remaining_time_widget.py" "$REPO/widget/enter_code.py" \
-    "$RELEASE_DIR"
-install -m 644 "$REPO/monitor/launcher.py" "$REPO/monitor/run_latest.py" "$CODE_DIR"
+# A release folder is all the files of these two, as in a release's zip: those of
+# Windows too, which nothing here runs. The launcher and the starter stay beside
+# it, and no release replaces them.
+find "$REPO/monitor" "$REPO/widget" -maxdepth 1 -type f -exec install -m 644 -t "$RELEASE_DIR" {} +
+install -m 644 "$REPO/launcher/launcher.py" "$REPO/launcher/run_latest.py" "$CODE_DIR"
 newest=$(ls -d "$CODE_DIR"/v* | sort -V | tail -n 1)
 [ "$newest" = "$RELEASE_DIR" ] || echo "Note: an update has brought $(basename "$newest") already, and that is what runs, not this $VERSION." >&2
 

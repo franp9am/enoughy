@@ -9,6 +9,9 @@ For whoever changes the code, runs the server or makes a release.
   screen unlocked; on Linux a locked screen counts too. `settings.py` is what the parent changes, `config.py` what is fixed.
 * `widget/` -- the "time left" box, cosmetic: the child may hide or kill it. Next to it
   `enter_code.py`, the dialog behind the "Extra time" shortcut.
+* `launcher/` -- what only a setup brings and no release replaces: the launcher, which
+  keeps the monitor running and runs the updater, for Windows and for Linux, and
+  `run_latest.py`, the starter of the widget and the dialog.
 * `parent/` -- `extra_time.html`, the page that makes the offline codes. The server
   serves it at `/extra-time-codes`, without login. Its `SIGNATURE_CHARS` must match `config.py`.
 * `server/` -- the parent's server, with the dashboard that gives dashboard mode its
@@ -245,12 +248,13 @@ ones at its first run. The widget task and the "Extra time" shortcuts go through
 folder too; a widget already running stays as it is until the child's next logon.
 
 A release brings all of a release folder: the monitor, the widget, the dialog, the key
-and the updater. Never the launcher or the starter: those, Python and the scheduled
+and the updater, which is every file of `monitor/` and `widget/`, so a new one there needs
+no list. Never the launcher or the starter: those, Python and the scheduled
 tasks change only by running the setup again. A release whose updater is broken
 cuts its machines off until the setup is run there, so the launcher test installs a
 second release with the updater the first one brought, and `update.py` refuses a newer
-release that lacks `update.py`, `update.ps1` or the key. That the modules they import are in
-the release too, `test_release_files.py` checks.
+release that lacks `update.py`, `update.ps1` or the key. `release.ps1`
+loads the programs from the files it is about to zip, and stops when one is missing.
 
 `update.py` installs no package, so it checks the signature by hand: the
 padded block is built and compared whole, against the key in `release_key.txt`, its
