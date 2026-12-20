@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# The setup for Linux, from a clone of the repo:
+# The setup for Linux. get.sh fetches the latest release and runs this; from a
+# clone of the repo it is
 #
 #     sudo ./linux/install.sh
 #
 # It asks which account is the child's, for the setup code of dashboard mode or
 # none for offline mode, and for the daily limit and the night. Run it again to
-# change the answers, to add a second child, or after `git pull` to bring the
-# machine the newer code; it keeps the children and their data.
+# change the answers, to add a second child, or to bring the machine newer code;
+# it keeps the children and their data.
 #
 # The code goes to /opt/enoughy, which everyone reads and root alone writes,
 # the data to /var/lib/enoughy. It needs systemd, and the desktop's
@@ -96,10 +97,11 @@ fi
 
 install -d -m 755 "$CODE_DIR" "$RELEASE_DIR"
 # A release folder is all the files of these two, as in a release's zip: those of
-# Windows too, which nothing here runs. The launcher and the starter stay beside
-# it, and no release replaces them.
+# Windows too, which nothing here runs. The launcher, the starter and the
+# uninstaller stay beside it, and no release replaces them.
 find "$REPO/monitor" "$REPO/widget" -maxdepth 1 -type f -exec install -m 644 -t "$RELEASE_DIR" {} +
 install -m 644 "$REPO/launcher/launcher.py" "$REPO/launcher/run_latest.py" "$CODE_DIR"
+install -m 755 "$REPO/linux/uninstall.sh" "$CODE_DIR"
 newest=$(ls -d "$CODE_DIR"/v* | sort -V | tail -n 1)
 [ "$newest" = "$RELEASE_DIR" ] || echo "Note: an update has brought $(basename "$newest") already, and that is what runs, not this $VERSION." >&2
 
@@ -259,3 +261,4 @@ echo "A locked screen counts as time too. To pause it, $CHILD logs out or puts t
 echo "sleep. Best let it fall asleep by itself after 10 minutes without use, in its power settings."
 echo "Time on any other account is not counted, so every other account needs a password"
 echo "the child does not know."
+echo "To remove enoughy: sudo $CODE_DIR/uninstall.sh"

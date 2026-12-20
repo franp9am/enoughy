@@ -2,7 +2,7 @@
 # Takes enoughy off the machine: the service, the code, and every child's
 # settings and usage history.
 #
-#     sudo ./linux/uninstall.sh
+#     sudo /opt/enoughy/uninstall.sh
 set -euo pipefail
 
 [ "$(id -u)" = 0 ] || { echo "Run it as root: sudo $0" >&2; exit 1; }

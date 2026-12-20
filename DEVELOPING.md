@@ -200,9 +200,23 @@ child could stop the count and play on; Hyprland's locker never sets the mark an
 The time stops when the child logs out, at a switch of user and while the machine
 sleeps. The setup says so at its end.
 
-`sudo ./linux/install.sh` from a clone asks what the Windows setup asks, and
-`sudo ./linux/uninstall.sh` removes everything. The code is in `/opt/enoughy`, laid out
-as on Windows, with `launcher.py` and `run_latest.py` beside the release folder; the
+The setup needs no clone:
+
+    curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/main/linux/get.sh | sudo bash
+
+`get.sh` fetches the source of the latest release, as GitHub packs it for the tag, since
+the release's zip has no launcher and no setup, and runs its `linux/install.sh`. A
+branch or a tag can be named instead; until a release is made from the branch `linux`,
+that is the way to install it:
+
+    curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/linux/linux/get.sh | sudo bash -s linux
+
+What it fetches is trusted because it comes from GitHub over https, as the script itself
+does; the signature is checked only on updates.
+
+`sudo ./linux/install.sh` does the same from a clone. It asks what the Windows setup asks,
+and `sudo /opt/enoughy/uninstall.sh` removes everything. The code is in `/opt/enoughy`, laid out
+as on Windows, with `launcher.py`, `run_latest.py` and `uninstall.sh` beside the release folder; the
 systemd unit `enoughy` runs the launcher, and that the monitor. The data is in `/var/lib/enoughy/data`, root's
 alone. `/var/lib/enoughy/shared/<child>` is root's too, and the child owns only
 `extra_time.txt` in it: were the folder the child's, a link planted under a name root
@@ -221,7 +235,7 @@ Python. One zip serves both systems, so a release folder holds the files of both
 Until a release is made from this branch, the latest one has no `update.py`, and no
 Linux machine takes anything.
 
-After a change, `git pull` and the install script again; `journalctl -u enoughy` and
+After a change, the setup again; `journalctl -u enoughy` and
 `/var/lib/enoughy/data/crash.log` say what went wrong. A folder that an update brought
 with a higher version is the one that runs, and the script says so.
 
