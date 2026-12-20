@@ -187,12 +187,14 @@ A first version, on the branch `linux`, tried on Fedora with GNOME and Hyprland:
 messages, the codes, the dashboard, the widget and the updates.
 
 `monitor/os_tooling.py` is all the rest of the code knows of the system; it takes its
-six answers from `os_windows.py` or `os_linux.py`. The Linux one asks systemd alone, so
+seven answers from `os_windows.py` or `os_linux.py`. The Linux one asks systemd alone, so
 it is not Fedora's: logind for who is at the screen, where a session counts when it is a
 user's, in the foreground and not locked; `notify-send` as the child for a message; a
 transient timer, `enoughy-shutdown`, for the shutdown's countdown, which the child
-cannot stop. The sixth is the updater's download: by PowerShell on Windows, since Python
-never fetches a root certificate that Windows lacks, and by Python itself on Linux.
+cannot stop. Windows itself says how long that countdown is, so on Linux the message
+before a shutdown does: `0 min ⏳ → ⏻ 3 min`. The last is the updater's download: by
+PowerShell on Windows, since Python never fetches a root certificate that Windows lacks,
+and by Python itself on Linux.
 
 A locked screen counts as time, unlike on Windows. logind lets a session's own user
 mark it as locked, with one command and no password, and no setting forbids it, so a

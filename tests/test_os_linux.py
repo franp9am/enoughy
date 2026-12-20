@@ -125,3 +125,11 @@ def test_a_message_goes_out_as_the_user_on_their_own_bus_and_its_failure_is_swal
     assert sent[:3] == ["runuser", "-u", "kid"]
     assert "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1001/bus" in sent and sent[-1] == "0 min ⏳"
     os_linux.notify("0 min ⏳", "no-such-account-here")  # must not raise
+
+
+@pytest.mark.parametrize("delay, left", [(180, "3 min"), (60, "1 min"), (30, "30 s")])
+def test_the_message_before_a_shutdown_says_how_long_is_left(monkeypatch, delay, left):
+    sent = []
+    monkeypatch.setattr(os_linux, "notify", lambda message, user: sent.append((message, user)))
+    os_linux.notify_shutdown("0 min ⏳", delay, "kid")
+    assert sent == [(f"0 min ⏳ → ⏻ {left}", "kid")]

@@ -127,6 +127,11 @@ def notify(message: str, user: str) -> None:
         legacy_notify(message, user)
 
 
+def notify_shutdown(message: str, delay_seconds: int, user: str) -> None:
+    """The reason alone: Windows itself says how long is left."""
+    notify(message, user)
+
+
 def order_shutdown(delay_seconds: int) -> None:
     """Force-closes apps and powers off once the delay is over; returns at once."""
     subprocess.run(["shutdown", "/s", "/f", "/t", str(delay_seconds)], creationflags=CREATE_NO_WINDOW)

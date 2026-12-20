@@ -450,12 +450,12 @@ def shut_down_unless_called_off(reason, data, datafile, tick_time, settings, chi
     # the widget tells the child which code would help: extra time, or no night
     night = reason == "Night time"
     write_remaining_time_file("night" if night else 0, SHARED_DIR / child / "remaining_time.txt")
-    os_tooling.notify("Night time ⏾" if night else "0 min ⏳", child)
-    # counted when ordered, not when done: a child who restarts the machine in
-    # the grace period, to get another one, is counted too
     # every attempt past the end of the list gets its last delay
     attempt_id = min(data["shutdown_attempts"], len(SHUTDOWN_DELAYS_SECONDS) - 1)
     delay = SHUTDOWN_DELAYS_SECONDS[attempt_id]
+    os_tooling.notify_shutdown("Night time ⏾" if night else "0 min ⏳", delay, child)
+    # counted when ordered, not when done: a child who restarts the machine in
+    # the grace period, to get another one, is counted too
     data["shutdown_attempts"] += 1
     log_event(data, f"{reason}, attempt {data['shutdown_attempts']} {tick_time.strftime(TIMESTAMP_FORMAT)}", datafile)
     save_data(data, datafile)

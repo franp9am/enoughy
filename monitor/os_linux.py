@@ -87,6 +87,12 @@ def notify(message: str, user: str) -> None:
         pass  # not critical
 
 
+def notify_shutdown(message: str, delay_seconds: int, user: str) -> None:
+    """The reason and how long is left, which nothing else here tells the child."""
+    left = f"{delay_seconds // 60} min" if delay_seconds >= 60 else f"{delay_seconds} s"
+    notify(f"{message} → ⏻ {left}", user)
+
+
 def order_shutdown(delay_seconds: int) -> None:
     """Powers off once the delay is over, whatever an app has to say about it;
     returns at once. The child cannot stop the timer: it is the system's."""

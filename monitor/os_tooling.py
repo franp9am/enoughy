@@ -7,9 +7,11 @@ import sys
 from pathlib import Path
 
 if sys.platform == "win32":
-    from os_windows import abort_shutdown, another_user_at_screen, download, notify, order_shutdown, user_logged_in
+    from os_windows import (abort_shutdown, another_user_at_screen, download, notify, notify_shutdown,
+                            order_shutdown, user_logged_in)
 else:
-    from os_linux import abort_shutdown, another_user_at_screen, download, notify, order_shutdown, user_logged_in
+    from os_linux import (abort_shutdown, another_user_at_screen, download, notify, notify_shutdown,
+                          order_shutdown, user_logged_in)
 
 
 def write_atomically(target: Path, text: str) -> None:

@@ -50,6 +50,7 @@ class Machine:
         self.other_at_screen = None  # who else sits at the unlocked screen
         self.clock = at(12)  # the real clock; a tick sets it to its `now`, a test moves it on
         self.notifications = []  # what the child saw on screen
+        self.announced = []  # the delay the child was told with every shutdown
         self.shutdowns = []  # the delay of every shutdown ordered, "called off" for an abort
 
 
@@ -59,6 +60,12 @@ def machine(monkeypatch):
     monkeypatch.setattr(os_tooling, "user_logged_in", lambda user: m.logged_in)
     monkeypatch.setattr(os_tooling, "another_user_at_screen", lambda user: m.other_at_screen)
     monkeypatch.setattr(os_tooling, "notify", lambda message, user: m.notifications.append(message))
+
+    def notify_shutdown(message, delay, user):
+        m.notifications.append(message)
+        m.announced.append(delay)
+
+    monkeypatch.setattr(os_tooling, "notify_shutdown", notify_shutdown)
     monkeypatch.setattr(os_tooling, "order_shutdown", lambda delay: m.shutdowns.append(delay))
     monkeypatch.setattr(os_tooling, "abort_shutdown", lambda: m.shutdowns.append("called off"))
     monkeypatch.setattr(time, "sleep", lambda seconds: None)  # the grace period passes at once
@@ -203,6 +210,7 @@ def test_each_shutdown_of_a_day_gets_a_shorter_grace_period_down_to_the_last(mac
 
     first, second, later = SHUTDOWN_DELAYS_SECONDS
     assert machine.shutdowns == [first, 0, second, 0, later, 0, later, 0]
+    assert machine.announced == [first, second, later, later]
     assert today_data(files)["event_log"][-2] == "time up, attempt 4 2026-09-14 08:15:00"
 
 
