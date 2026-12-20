@@ -39,8 +39,8 @@
   which now runs `update.py` behind `update.ps1`; the new check of
   `release_key.txt` in `release.ps1`; the setup, the monitor and the widget,
   whose Windows calls were moved into `os_windows.py` and a block of the widget.
-* the README says how to install on Linux, by the `curl` line of `get.sh`, that a locked screen counts there, and
-  recommends automatic sleep after 10 minutes without use, on battery and plugged in.
+* at the first release with Linux in it: `- main` off the end of the README's install
+  command, which then installs the release.
 * on a real machine, since the VM cannot sleep: the time stands still during sleep.
 * tried on Fedora only, with GNOME and with Hyprland. On Omarchy: whether the widget
   starts by itself, the messages, and the packages the setup fetches by pacman.
