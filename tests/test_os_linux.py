@@ -4,6 +4,8 @@ import subprocess
 
 import pytest
 
+pytest.importorskip("pwd", reason="os_linux is Linux only")  # it imports this one, which Windows has not
+
 import os_linux
 
 
