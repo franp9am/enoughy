@@ -173,6 +173,10 @@ under `data\`, which only the setup creates.
 The server's environment runs the whole suite, since the server tests drive the
 app in-process and need its packages; the monitor tests need none.
 
+GitHub runs it at every push to a branch, on Windows and on Linux
+(`.github/workflows/tests.yml`): some tests are for one system alone, and the line of
+skipped tests says which. Wait for both before a release; `release.ps1` does not ask.
+
 Untested on purpose: `os_windows` but for its download (needs real Windows sessions),
 `main()` and the widget's Tk part. `os_linux` is tested against a pretended logind and systemd; the real
 ones, like the setup script, are tried by hand.

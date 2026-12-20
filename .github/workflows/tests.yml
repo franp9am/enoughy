@@ -1,0 +1,21 @@
+# The whole test suite on a fresh Windows and a fresh Linux, at every push to a
+# branch. The release itself is made by release.ps1, on the maintainer's PC.
+name: tests
+on:
+  push:
+    branches: ["**"]  # not the tag of a release, whose commit is pushed with its branch
+permissions:
+  contents: read
+jobs:
+  tests:
+    strategy:
+      fail-fast: false  # one system failing says nothing about the other
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      # uv's own Python, since the one of Ubuntu has no Tk; the version the setup of Windows bundles
+      - run: uv run --managed-python --python 3.13 --project server pytest -q -rs
