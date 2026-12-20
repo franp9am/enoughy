@@ -22,10 +22,11 @@ RELEASES_URL = "https://github.com/franp9am/enoughy/releases/latest/download"
 RELEASE = Path(__file__).resolve().parent  # the folder this updater came in
 STATE_DIR = DATA_DIR.parent  # what outlives a release: UPDATE_MODE and FETCHED, beside the children's data
 RELEASE_FOLDER_NAME = re.compile(r"v\d+(\.\d+){1,3}")
-# Without these a release would be the last one a machine takes: the updater
-# with what it imports, the line of PowerShell the launcher of Windows calls it
-# through, and the key the release after it is checked with.
-MUST_BRING = ("update.py", "config.py", "os_tooling.py", "os_windows.py", "os_linux.py", "update.ps1", "release_key.txt")
+# Without these a release would be the last one a machine takes: the updater,
+# the line of PowerShell the launcher of Windows calls it through, and the key
+# the release after it is checked with. Not what the updater imports: a machine
+# would refuse every release after one of those is renamed; a test looks for them.
+MUST_BRING = ("update.py", "update.ps1", "release_key.txt")
 # What stands before the hash in a signature of SHA-256, by PKCS #1.
 SHA256_DIGEST_INFO = bytes.fromhex("3031300d060960864801650304020105000420")
 

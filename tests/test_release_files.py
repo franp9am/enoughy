@@ -16,3 +16,7 @@ def test_the_setup_and_the_zip_put_the_same_files_into_a_release_folder():
     assert sorted(re.findall(r'/([^"/]+)"', linux)) == sorted(zipped)
     assert "update.py" in zipped and "os_linux.py" in zipped  # what a Linux machine cannot take a release without
     assert "monitor.py" in zipped and "enter_code.py" in zipped  # the patterns found something
+    ours = {file.name: file for folder in ("monitor", "widget") for file in (REPO / folder).glob("*.py")}
+    for name in set(zipped) & set(ours):
+        imported = re.findall(r"^ *(?:from|import) (\w+)", ours[name].read_text(encoding="utf-8"), re.M)
+        assert {f"{module}.py" for module in imported} & set(ours) <= set(zipped), f"{name} imports a file no release brings"

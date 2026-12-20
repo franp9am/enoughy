@@ -249,7 +249,8 @@ and the updater. Never the launcher or the starter: those, Python and the schedu
 tasks change only by running the setup again. A release whose updater is broken
 cuts its machines off until the setup is run there, so the launcher test installs a
 second release with the updater the first one brought, and `update.py` refuses a newer
-release that lacks `update.py`, a module it imports, `update.ps1` or the key.
+release that lacks `update.py`, `update.ps1` or the key. That the modules they import are in
+the release too, `test_release_files.py` checks.
 
 `update.py` installs no package, so it checks the signature by hand: the
 padded block is built and compared whole, against the key in `release_key.txt`, its
