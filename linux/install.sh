@@ -12,7 +12,7 @@
 # The code goes to /opt/enoughy, which everyone reads and root alone writes,
 # the data to /var/lib/enoughy. It needs systemd, and the desktop's
 # notifications to tell the child anything. The two packages it needs it
-# fetches on Fedora and on Arch, and names elsewhere.
+# fetches on Fedora, on Arch and on Ubuntu or Debian, and names elsewhere.
 set -euo pipefail
 
 CODE_DIR=/opt/enoughy
@@ -36,7 +36,9 @@ RELEASE_DIR=$CODE_DIR/v$VERSION
 
 # --- the child ---
 
-is_admin() { id -nG "$1" | tr ' ' '\n' | grep -qxE 'wheel|sudo'; }
+# wheel on Fedora and Arch, sudo on Ubuntu and Debian
+admin_groups() { id -nG "$1" | tr ' ' '\n' | grep -xE 'wheel|sudo'; }
+is_admin() { admin_groups "$1" > /dev/null; }
 
 # The accounts of people, with the administrators marked. One that is no
 # administrator, alone, is surely the child.
@@ -66,7 +68,7 @@ if is_admin "$CHILD"; then
     echo "WARNING: $CHILD is an administrator. The time is counted and the computer shuts down"
     echo "when it is up, but an administrator switches all of that off with one command, so"
     echo "this is no limit for a child. To make the account a standard one instead:"
-    echo "    sudo gpasswd -d $CHILD wheel"
+    for group in $(admin_groups "$CHILD"); do echo "    sudo gpasswd -d $CHILD $group"; done
     read -rp "Go on with $CHILD as it is? [y/N] " answer
     [ "$answer" = y ] || [ "$answer" = Y ] || exit 1
 fi
@@ -75,18 +77,22 @@ CHILD_SHARED=$STATE_DIR/shared/$CHILD
 
 # --- what the monitor and the dialog need ---
 
-# Two packages, and each distribution has its own name for the second.
+# Two packages, by the names each package manager has for them.
 if command -v dnf > /dev/null; then
-    tk_package=python3-tkinter; install_packages=(dnf install -y)
+    notify_package=libnotify; tk_package=python3-tkinter; install_packages=(dnf install -y)
 elif command -v pacman > /dev/null; then
-    tk_package=tk; install_packages=(pacman -S --needed --noconfirm)
+    notify_package=libnotify; tk_package=tk; install_packages=(pacman -S --needed --noconfirm)
+elif command -v apt-get > /dev/null; then
+    notify_package=libnotify-bin; tk_package=python3-tk; install_packages=(apt-get install -y)
 else
-    tk_package="Tk for Python"; install_packages=()
+    notify_package=libnotify; tk_package="Tk for Python"; install_packages=()
 fi
 missing=()
-command -v notify-send > /dev/null || missing+=(libnotify)
+command -v notify-send > /dev/null || missing+=("$notify_package")
 "$PYTHON" -c "import tkinter" 2> /dev/null || missing+=("$tk_package")
 if [ ${#missing[@]} -gt 0 ]; then
+    # a fresh Ubuntu has no package lists yet
+    [ "${install_packages[0]:-}" != apt-get ] || apt-get update || true
     if [ ${#install_packages[@]} = 0 ] || ! "${install_packages[@]}" "${missing[@]}"; then
         echo "Please install yourself: ${missing[*]}. Without them the child gets no messages, or no" >&2
         echo "time left in the corner and no \"Extra time\" dialog; the limit itself works." >&2
