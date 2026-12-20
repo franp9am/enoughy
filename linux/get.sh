@@ -2,9 +2,11 @@
 # The setup for Linux without a clone: fetches the latest release's source from
 # GitHub into a temporary folder and runs the install.sh in it.
 #
-#     curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/main/linux/get.sh | sudo bash
+#     sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/main/linux/get.sh)"
 #
-# A branch or a tag instead of the latest release: `| sudo bash -s <name>`.
+# A branch or a tag instead of the latest release: `- <name>` after the last quote.
+# Not `curl ... | sudo bash`: sudo-rs 0.2.13, the sudo of Ubuntu 26.04, froze at
+# the questions when its input was a pipe.
 set -euo pipefail
 
 REPO_URL=https://github.com/franp9am/enoughy
@@ -13,8 +15,8 @@ die() { echo "$*" >&2; exit 1; }
 
 # In a function, called on the last line: a download cut off halfway runs nothing.
 main() {
-    [ "$(id -u)" = 0 ] || die "Run it as root: curl ... | sudo bash"
-    # The script itself comes in on stdin, so the answers have to come from the terminal.
+    [ "$(id -u)" = 0 ] || die 'Run it as root: sudo bash -c "$(curl ...)"'
+    # The answers have to come from the terminal, even when the script itself comes in on stdin.
     { : < /dev/tty; } 2> /dev/null || die "The setup asks questions, so it needs a terminal; over ssh, use ssh -t."
 
     local ref=${1:-} latest

@@ -202,14 +202,17 @@ sleeps. The setup says so at its end.
 
 The setup needs no clone:
 
-    curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/main/linux/get.sh | sudo bash
+    sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/main/linux/get.sh)"
+
+It is the same on every distribution. Not `curl ... | sudo bash`: the sudo of Ubuntu 26.04,
+sudo-rs 0.2.13, froze at the setup's questions when its input was a pipe.
 
 `get.sh` fetches the source of the latest release, as GitHub packs it for the tag, since
 the release's zip has no launcher and no setup, and runs its `linux/install.sh`. A
 branch or a tag can be named instead; until a release is made from the branch `linux`,
 that is the way to install it:
 
-    curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/linux/linux/get.sh | sudo bash -s linux
+    sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/linux/linux/get.sh)" - linux
 
 What it fetches is trusted because it comes from GitHub over https, as the script itself
 does; the signature is checked only on updates.
