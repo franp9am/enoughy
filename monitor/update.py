@@ -4,9 +4,9 @@ it beside this folder and renames it to v<version>. No file is copied: from
 that folder the launcher restarts the monitor, and the widget and the "Extra
 time" dialog start at the child's next login.
 
-The same on every system, and with nothing but Python's own library, so the
-signature is checked here by hand, against the two numbers of the key in
-release_key.txt. --url is for the test."""
+The same on every system but for the download, which os_tooling does, and with
+no package installed, so the signature is checked here by hand, against the two
+numbers of the key in release_key.txt. --url is for the test."""
 import datetime
 import hashlib
 import re
@@ -25,7 +25,7 @@ RELEASE_FOLDER_NAME = re.compile(r"v\d+(\.\d+){1,3}")
 # Without these a release would be the last one a machine takes: the updater,
 # the line of PowerShell the launcher of Windows calls it through, and the key
 # the release after it is checked with. Not what the updater imports: a machine
-# would refuse every release after one of those is renamed; a test looks for them.
+# would refuse every release after one of those is renamed; release.ps1 loads them.
 MUST_BRING = ("update.py", "update.ps1", "release_key.txt")
 # What stands before the hash in a signature of SHA-256, by PKCS #1.
 SHA256_DIGEST_INFO = bytes.fromhex("3031300d060960864801650304020105000420")

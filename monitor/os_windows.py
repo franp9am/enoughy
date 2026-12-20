@@ -140,7 +140,11 @@ def download(url: str, target: Path) -> None:
     """Raises ConnectionError when it does not come. By PowerShell, since Python
     trusts only the root certificates Windows has already, while a connection
     of Windows' own fetches a missing one."""
-    script = "Invoke-WebRequest -UseBasicParsing -TimeoutSec 30 -Uri $env:DOWNLOAD_URL -OutFile $env:DOWNLOAD_TARGET"
+    script = (
+        # an older Windows 10 offers only SSL 3 and TLS 1.0 by itself, which GitHub refuses
+        "[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12; "
+        "Invoke-WebRequest -UseBasicParsing -TimeoutSec 30 -Uri $env:DOWNLOAD_URL -OutFile $env:DOWNLOAD_TARGET"
+    )
     try:
         subprocess.run(
             ["powershell", "-NoProfile", "-Command", script],
