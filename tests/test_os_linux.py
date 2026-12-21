@@ -65,6 +65,50 @@ def test_a_locked_screen_counts_since_the_child_can_set_the_mark_by_hand(systemd
     assert os_linux.user_logged_in("kid")
 
 
+@pytest.fixture
+def locked_screen_is_free(systemd, monkeypatch, tmp_path):
+    """The parent chose that a locked screen does not count; the desktop's answer is the test's."""
+    (tmp_path / "kid").mkdir()
+    (tmp_path / "kid" / os_linux.LOCKED_SCREEN_FILE).write_text("free\n")
+    monkeypatch.setattr(os_linux, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(os_linux.pwd, "getpwnam", lambda user: type("Entry", (), {"pw_uid": 1001})())
+    desktop = {"locked": True, "asked": []}
+    monkeypatch.setattr(os_linux.linux_lock, "screen_locked",
+                        lambda session, uid: desktop["asked"].append((session, uid)) or desktop["locked"])
+    return desktop
+
+
+def test_where_the_parent_chose_so_a_screen_the_desktop_calls_locked_does_not_count(systemd, locked_screen_is_free):
+    systemd.sessions = {"3": session("kid", Id="3")}
+    assert not os_linux.user_logged_in("kid")
+    assert locked_screen_is_free["asked"] == [("3", 1001)]
+    locked_screen_is_free["locked"] = False
+    assert os_linux.user_logged_in("kid")
+
+
+def test_logind_s_mark_alone_stops_no_count_there_either(systemd, locked_screen_is_free):
+    locked_screen_is_free["locked"] = False
+    systemd.sessions = {"3": session("kid", Id="3", LockedHint="yes")}
+    assert os_linux.user_logged_in("kid")
+
+
+@pytest.mark.parametrize("content", ["counts\n", "", "anything else", None])
+def test_without_the_parent_s_word_the_desktop_is_not_even_asked(systemd, locked_screen_is_free, tmp_path, content):
+    file = tmp_path / "kid" / os_linux.LOCKED_SCREEN_FILE
+    file.unlink() if content is None else file.write_text(content)
+    systemd.sessions = {"3": session("kid", Id="3")}
+    assert os_linux.user_logged_in("kid")
+    assert locked_screen_is_free["asked"] == []
+
+
+def test_a_child_whose_account_cannot_be_looked_up_counts_as_here(systemd, locked_screen_is_free, monkeypatch):
+    def unknown(user):
+        raise KeyError(user)
+    monkeypatch.setattr(os_linux.pwd, "getpwnam", unknown)
+    systemd.sessions = {"3": session("kid", Id="3")}
+    assert os_linux.user_logged_in("kid")
+
+
 def test_switching_to_a_parents_locked_screen_is_nobody_else_at_the_screen(systemd):
     systemd.sessions = {"3": session("kid", Active="no"), "7": session("parent", LockedHint="yes")}
     assert os_linux.another_user_at_screen("kid") is None
