@@ -2,10 +2,12 @@
 
 ## Next
 
-* monitor: a tick with the child logged in, no night and time left resets the
-  count of shutdown attempts, and the countdowns become 180, 60 and 40 s.
-* monitor: from the fifth attempt, log the child off at once, inside a 10-minute
-  countdown that still syncs, and only with a server.
+* monitor: lock the account instead of shutting down. When the time is up or
+  the night begins, disable the child's account and log them off; a grant, the
+  day or midnight enables it again, so a restart gains nothing. The monitor
+  syncs for a child it logged off, the startup enables an account allowed again,
+  the uninstall enables it. First on the VM: Home, and a child with a Microsoft
+  account. Unlike today, a monitor that breaks leaves the child locked out.
 * monitor and installer: close Safe Mode, where the scheduled task does not run,
   by `reagentc /disable` at each start, restored by the uninstall.
 * monitor: drop the rule that the window is at least an hour, in
