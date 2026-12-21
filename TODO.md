@@ -2,6 +2,10 @@
 
 ## Next
 
+* monitor: a tick with the child logged in, no night and time left resets the
+  count of shutdown attempts, and the countdowns become 180, 60 and 40 s.
+* monitor: from the fifth attempt, log the child off at once, inside a 10-minute
+  countdown that still syncs, and only with a server.
 * monitor and installer: close Safe Mode, where the scheduled task does not run,
   by `reagentc /disable` at each start, restored by the uninstall.
 * monitor: drop the rule that the window is at least an hour, in
@@ -47,9 +51,6 @@
 
 ## Later
 
-* monitor: if children keep restarting despite the shorter countdowns, log the
-  child off at once from the fifth attempt, inside a 10-minute countdown that
-  still syncs, and only with a server.
 * server and monitor: a "No night today" button on the dashboard, sent through
   the sync like a grant and pinned to the parent's date, so one delivered after
   midnight expires. Monitor release and server deploy go together.
