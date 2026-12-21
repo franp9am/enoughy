@@ -104,7 +104,7 @@ def load_data(datafile):
         "granted_sec": 0,
         "no_night": False,
         "redeemed_codes": [],
-        "shutdown_attempts": 0,  # shutdowns ordered since the last grant or settings change
+        "shutdown_attempts": 0,  # shutdowns ordered since the last ordinary tick, grant, code or settings change
         "event_log": [],
     }
     try:
@@ -543,12 +543,17 @@ def tick(now, child: str, secret: bytes):
 
     data["time_spent_sec"] += seconds_to_charge(data, now)
     data["last_tick"] = now_str
+    remaining = remaining_seconds(data, settings, now.date())
+    if remaining > 0:
+        # an ordinary tick: the next shutdown is a first one again, so a
+        # morning's night shutdowns do not shorten the day's own
+        data["shutdown_attempts"] = 0
     save_data(data, datafile)
 
-    if remaining_seconds(data, settings, now.date()) <= 0:
+    if remaining <= 0:
         shut_down_unless_called_off("time up", data, datafile, now, settings, child, secret)
         return
-    write_remaining_time_file(remaining_seconds(data, settings, now.date()), remaining_time_file)
+    write_remaining_time_file(remaining, remaining_time_file)
 
 
 def main():

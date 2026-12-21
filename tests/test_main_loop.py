@@ -214,6 +214,28 @@ def test_each_shutdown_of_a_day_gets_a_shorter_grace_period_down_to_the_last(mac
     assert today_data(files)["event_log"][-2] == "time up, attempt 4 2026-09-14 08:15:00"
 
 
+def test_an_ordinary_tick_starts_the_count_of_shutdowns_again(machine, files):
+    """Night shutdowns before six, then the day: its first shutdown gets the
+    first delay, not the one after the morning's attempts."""
+    write_day(files, spent=HOUR - 2 * CHECK_INTERVAL_SECONDS)
+
+    tick(at(5, 0))
+    tick(at(5, 10))
+    tick(at(5, 20))  # the child switched the machine on again and again
+    tick(at(7, 0))  # the day, with one tick left
+    assert today_data(files)["shutdown_attempts"] == 0
+    tick(at(7, 0) + datetime.timedelta(seconds=CHECK_INTERVAL_SECONDS))  # it is used up
+
+    first, second, later = SHUTDOWN_DELAYS_SECONDS
+    assert machine.shutdowns == [first, 0, second, 0, later, 0, first, 0]
+    assert [e for e in today_data(files)["event_log"] if "attempt" in e] == [
+        "Night time, attempt 1 2026-09-14 05:00:00",
+        "Night time, attempt 2 2026-09-14 05:10:00",
+        "Night time, attempt 3 2026-09-14 05:20:00",
+        "time up, attempt 1 2026-09-14 07:00:30",
+    ]
+
+
 def test_a_code_starts_the_count_of_shutdowns_again(machine, files):
     write_day(files, spent=HOUR + 600, attempts=2)
     files["redeem"].write_text(redeem_code(5), encoding="utf-8")  # too small for the debt
