@@ -8,6 +8,8 @@
   syncs for a child it logged off, the startup enables an account allowed again,
   the uninstall enables it. First on the VM: Home, and a child with a Microsoft
   account. Unlike today, a monitor that breaks leaves the child locked out.
+* monitor: update failures are not reported to the server; at least put them
+  into the children's outbox.
 * monitor and installer: close Safe Mode, where the scheduled task does not run,
   by `reagentc /disable` at each start, restored by the uninstall.
 * monitor: drop the rule that the window is at least an hour, in
@@ -53,6 +55,13 @@
 
 ## Later
 
+* monitor and server: if downloads from GitHub keep failing somewhere, the
+  updater fetches the release from enoughy.com by Python, as the sync does.
+  Same host, root certificate and program as the sync, which works wherever a
+  child shows up, so no PowerShell, no second root and no GitHub download host
+  to be blocked; the signature keeps it safe.
+* installer: at the end, one sync by the bundled Python, with an error if it
+  fails, for example a firewall blocking python.exe.
 * server and monitor: a "No night today" button on the dashboard, sent through
   the sync like a grant and pinned to the parent's date, so one delivered after
   midnight expires. Monitor release and server deploy go together.
