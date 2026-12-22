@@ -1,4 +1,5 @@
 """The monitor on the child's machine reports in with the child's token."""
+import json
 from datetime import datetime, timezone
 
 import db
@@ -157,3 +158,37 @@ def test_the_dashboard_gives_the_browser_the_last_sync_in_utc_to_turn_local(repo
 ])
 def test_the_time_remaining_is_rounded_up_as_the_widget_rounds_it(seconds, shown):
     assert views.duration_in_words(seconds) == shown
+
+
+HOURS = {"ALLOWED_HOURS": ["14:00", "20:00"], "ALLOWED_HOURS_OVERRIDES": {"tue": ["14:00", "19:00"], "sat": None}}
+TUESDAY, WEDNESDAY, SATURDAY = "2026-10-13", "2026-10-14", "2026-10-17"
+
+
+@pytest.mark.parametrize("utc, offset, night", [
+    (f"{TUESDAY}T17:59:00+00:00", 60, False),   # 18:59 on the child's clock
+    (f"{TUESDAY}T18:00:00+00:00", 60, True),    # 19:00 sharp, Tuesday's own night
+    (f"{WEDNESDAY}T18:00:00+00:00", 60, False),  # 19:00 on a day with the general window
+    (f"{WEDNESDAY}T19:00:00+00:00", 60, True),
+    (f"{WEDNESDAY}T12:59:00+00:00", 60, True),   # the morning, before the day starts
+    (f"{WEDNESDAY}T13:00:00+00:00", 60, False),
+    (f"{SATURDAY}T02:00:00+00:00", 60, False),   # no night that day
+    (f"{WEDNESDAY}T01:00:00+00:00", -300, True),  # Tuesday 20:00 in New York, past Tuesday's 19:00
+    (f"{WEDNESDAY}T18:00:00+00:00", None, False),  # an old monitor gives no offset
+])
+def test_the_night_is_told_on_the_childs_clock_by_the_days_own_hours(utc, offset, night):
+    assert views.was_night(utc, offset, json.dumps(HOURS)) is night
+
+
+@pytest.mark.parametrize("settings", [None, "", "not json", "{}", '{"ALLOWED_HOURS": null}', '{"ALLOWED_HOURS": ["x", 5]}'])
+def test_settings_that_tell_no_hours_tell_no_night(settings):
+    assert views.was_night(f"{WEDNESDAY}T23:00:00+00:00", 60, settings) is False
+
+
+def test_the_dashboard_shows_a_moon_by_a_last_sync_in_the_childs_night(report, anna_logged_in):
+    report(utc_offset_minutes=60, settings=HOURS)
+    moon = 'title="It was night for Tom"'
+    for at, shown in [(f"{WEDNESDAY}T15:00:00+00:00", False), (f"{WEDNESDAY}T19:30:00+00:00", True)]:
+        connection = db.connect()
+        with connection:
+            connection.execute("UPDATE status SET updated_at = ?", (at,))
+        assert (moon in anna_logged_in.get("/").text) is shown

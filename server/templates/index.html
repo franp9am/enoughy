@@ -43,6 +43,8 @@
   .status th { text-align: left; font-weight: 400; color: #888; }
   .status td { text-align: right; }
   .status tr:last-child th, .status tr:last-child td { border-bottom: none; }
+  /* bigger than the text beside it, without making its row taller */
+  .status .moon { margin-left: .3rem; font-size: 1.2em; line-height: 0; vertical-align: -.08em; cursor: default; }
   /* what to do until the first sync; a quiet dash before each, as on the front page */
   .steps { margin: 0; padding-left: 1.4rem; list-style: "\2013\00a0\00a0"; font-size: .9rem; line-height: 1.5; color: #555; }
   .steps li { margin: 0 0 .5rem; }
@@ -168,7 +170,8 @@
           </tr>
           <tr>
             <th>Last seen</th>
-            <td><time datetime="{{ last_seen.synced_utc }}">{{ last_seen.synced }}</time></td>
+            <td><time datetime="{{ last_seen.synced_utc }}">{{ last_seen.synced }}</time>
+              {%- if last_seen.at_night %} <span class="moon" title="It was night for {{ selected_child.name }}">&#127769;</span>{% endif %}</td>
           </tr>
           {% if settings %}
           <tr>

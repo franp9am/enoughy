@@ -33,6 +33,7 @@ class GrantView:
 class LastSeenView:
     synced: str
     synced_utc: str  # as stored, for the browser to show in the parent's own time
+    at_night: bool  # the child's night then, so the time remaining could not be used
     remaining: str
 
 
@@ -263,9 +264,31 @@ def last_week(connection: sqlite3.Connection, child_id: int, now: datetime) -> W
     )
 
 
+def was_night(utc_timestamp: str, utc_offset_minutes: int | None, reported_settings: str | None) -> bool:
+    """Whether that moment was outside the allowed hours on the child's clock, by
+    the offset and the settings the same sync reported, and by the monitor's
+    own rule. False where either is missing or unreadable, as from an old
+    monitor: a moon is shown only where the night is known."""
+    if utc_offset_minutes is None or not reported_settings:
+        return False
+    try:
+        settings = json.loads(reported_settings)
+        on_the_childs_clock = datetime.fromisoformat(utc_timestamp) + timedelta(minutes=utc_offset_minutes)
+        weekday = WEEKDAYS[on_the_childs_clock.weekday()][0]
+        # a weekday's own window, which may be null for no night that day, else the general one
+        window = (settings.get("ALLOWED_HOURS_OVERRIDES") or {}).get(weekday, settings.get("ALLOWED_HOURS"))
+        if window is None:
+            return False
+        day_starts, night_starts = (int(hours) * 60 + int(minutes)
+                                    for hours, minutes in (moment.split(":") for moment in window))
+    except (ValueError, TypeError, AttributeError):
+        return False
+    return not day_starts <= on_the_childs_clock.hour * 60 + on_the_childs_clock.minute < night_starts
+
+
 def last_seen(connection: sqlite3.Connection, child_id: int) -> LastSeenView | None:
     row = connection.execute(
-        """SELECT remaining_sec, updated_at FROM status
+        """SELECT remaining_sec, updated_at, utc_offset_minutes, reported_settings FROM status
            WHERE child_id = :child_id
            ORDER BY date DESC
            LIMIT 1""",
@@ -276,6 +299,7 @@ def last_seen(connection: sqlite3.Connection, child_id: int) -> LastSeenView | N
     return LastSeenView(
         synced=formatted_local_time(row["updated_at"]),
         synced_utc=row["updated_at"],
+        at_night=was_night(row["updated_at"], row["utc_offset_minutes"], row["reported_settings"]),
         remaining=duration_in_words(row["remaining_sec"]),
     )
 

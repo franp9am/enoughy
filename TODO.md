@@ -29,7 +29,6 @@
 * server: add instructions for several children on one computer to /install.
 * server and installer: a setup code works only once, and a reused one is refused
   with "get a new code on your page".
-* server: the dashboard's last sync shows a moon when it was night for the child.
 * server: a feedback page linked from the dashboard, with a link to rate enoughy
   on AlternativeTo.
 * monitor: its own time zone, since a child can change the Windows one to skip
