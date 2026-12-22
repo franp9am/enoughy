@@ -139,7 +139,10 @@ class FakeHyprland:
             except OSError:
                 return
             with asking:
-                self.asked.append(asking.recv(64))
+                question = asking.recv(64)
+                if not question:
+                    continue  # connected and left without asking, which is no question
+                self.asked.append(question)
                 asking.sendall(answer)
 
 
