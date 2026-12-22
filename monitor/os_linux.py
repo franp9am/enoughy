@@ -138,7 +138,7 @@ def download(url: str, target: Path) -> None:
         with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT_SECONDS) as answer:
             content = answer.read(MAX_DOWNLOAD_BYTES + 1)
     except (OSError, HTTPException) as error:
-        raise ConnectionError(f"no {url}") from error
+        raise ConnectionError(f"no {url}: {error!r}") from error  # with the reason: the updater reports it
     if len(content) > MAX_DOWNLOAD_BYTES:
         raise ValueError(f"{url} is too large to be a release")
     target.write_bytes(content)

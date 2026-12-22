@@ -8,8 +8,6 @@
   syncs for a child it logged off, the startup enables an account allowed again,
   the uninstall enables it. First on the VM: Home, and a child with a Microsoft
   account. Unlike today, a monitor that breaks leaves the child locked out.
-* monitor: update failures are not reported to the server; at least put them
-  into the children's outbox. What they show decides the download item under Later.
 * monitor and installer: close Safe Mode, where the scheduled task does not run,
   by `reagentc /disable` at each start, restored by the uninstall.
 * monitor: drop the rule that the window is at least an hour, in

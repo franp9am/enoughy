@@ -177,6 +177,19 @@ def test_the_outbox_goes_with_the_sync_and_is_emptied_by_the_answer(files, sync)
     assert saved(files["unsent_events"]) == []
 
 
+def test_what_the_updater_puts_into_the_outbox_during_a_sync_stays_for_the_next(files, sync, monkeypatch):
+    remote_sync.save_unsent_events(["one"], files["unsent_events"])
+
+    def send_while_the_updater_writes(*arguments):
+        remote_sync.save_unsent_events(["one", "update failed"], files["unsent_events"])
+        return sync.send_status(*arguments)
+
+    monkeypatch.setattr(remote_sync, "send_status", send_while_the_updater_writes)
+    run(files)
+    assert sync.status.event_log == ["one"]
+    assert saved(files["unsent_events"]) == ["update failed"]
+
+
 def test_events_a_failed_sync_did_not_deliver_go_with_the_next(files, sync):
     remote_sync.save_unsent_events(["one"], files["unsent_events"])
     sync.error = OSError("offline")
@@ -211,7 +224,7 @@ def test_a_crash_goes_into_the_crash_log_and_the_childs_outbox(files, tmp_path, 
     crash(KID)
     assert "ValueError: odd data" in (tmp_path / "crash.log").read_text(encoding="utf-8")
     [entry] = saved(files["unsent_events"])
-    assert entry.startswith("crash ") and "ValueError: odd data" in entry
+    assert entry.startswith("error: crash ") and "ValueError: odd data" in entry
 
 
 def test_a_crash_before_any_child_is_known_stays_on_the_machine(files, tmp_path, monkeypatch):
@@ -309,7 +322,7 @@ def test_an_unacceptable_settings_change_is_refused_and_reported(files, sync):
     assert new_settings == in_force
     assert saved(files["settings"]) == in_force
     assert saved(files["outcome"]) == {"id": 13, "taken": False}
-    assert data["event_log"] == [f"server settings refused {wanted} 2026-09-14 08:00:00"]
+    assert data["event_log"] == [f"warning: server settings refused {wanted} 2026-09-14 08:00:00"]
 
 
 def test_a_settings_change_starts_the_count_of_shutdowns_again_only_when_taken(files, sync):

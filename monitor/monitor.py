@@ -210,7 +210,7 @@ def log_unexpected_error(child=None):
         with open(CRASH_LOG_FILE, "a", encoding="utf-8") as f:
             f.write(f"--- {now_str} ---\n{traceback.format_exc()}\n")
         if child:
-            send_with_next_sync(f"crash {now_str}\n{traceback.format_exc()}", DATA_DIR / child)
+            send_with_next_sync(f"error: crash {now_str}\n{traceback.format_exc()}", DATA_DIR / child)
     except Exception:
         pass
 
@@ -366,9 +366,11 @@ def sync_with_server(data, datafile, now, settings, child: str) -> dict:
         answer = remote_sync.send_status(status, applied_grant_ids, server_url, token)
     except Exception:
         return settings  # offline is the normal case, not a crash
-    # The server has them; what the answer below logs goes with the next sync.
+    # The server has them. What the updater put into the outbox meanwhile stays
+    # for the next sync, as does what the answer below logs.
     if status.event_log:
-        remote_sync.save_unsent_events([], unsent_events_file)
+        unsent = remote_sync.load_unsent_events(unsent_events_file)
+        remote_sync.save_unsent_events(unsent[len(status.event_log):], unsent_events_file)
 
     # The server keeps sending a grant until it hears the id back, so applying
     # first and recording afterwards can repeat a grant, never lose one.
@@ -381,10 +383,12 @@ def sync_with_server(data, datafile, now, settings, child: str) -> dict:
     if change is not None:
         in_force = save_settings(change.settings, data_dir / "settings.json")
         taken = all(in_force.get(name) == value for name, value in change.settings.items())
+        # flagged in the server's journal: the page let through what the monitor does not take
         verdict = "taken" if taken else "refused"
+        flag = "" if taken else "warning: "
         if taken:
             data["shutdown_attempts"] = 0
-        log_event(data, f"server settings {verdict} {change.settings} {now_str}", datafile)
+        log_event(data, f"{flag}server settings {verdict} {change.settings} {now_str}", datafile)
         remote_sync.save_settings_change_outcome(change.id, taken, outcome_file)
         settings = in_force
     if answer.pending_grants or change is not None:
