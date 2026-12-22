@@ -9,7 +9,7 @@
   the uninstall enables it. First on the VM: Home, and a child with a Microsoft
   account. Unlike today, a monitor that breaks leaves the child locked out.
 * monitor: update failures are not reported to the server; at least put them
-  into the children's outbox.
+  into the children's outbox. What they show decides the download item under Later.
 * monitor and installer: close Safe Mode, where the scheduled task does not run,
   by `reagentc /disable` at each start, restored by the uninstall.
 * monitor: drop the rule that the window is at least an hour, in
@@ -55,11 +55,13 @@
 
 ## Later
 
-* monitor and server: if downloads from GitHub keep failing somewhere, the
-  updater fetches the release from enoughy.com by Python, as the sync does.
-  Same host, root certificate and program as the sync, which works wherever a
-  child shows up, so no PowerShell, no second root and no GitHub download host
-  to be blocked; the signature keeps it safe.
+* monitor and server: if the reports show downloads from GitHub failing, the
+  updater fetches the release from enoughy.com by Python, as the sync does, and
+  no longer from GitHub: one path for both modes. Same host, root certificate
+  and program as the sync, which works wherever a child shows up; the signature
+  keeps it safe. The server fetches each release from GitHub and checks its
+  signature before serving it. The manual's sentence on updates in offline mode
+  changes with it, and there the root certificate is not proven by a sync.
 * installer: at the end, one sync by the bundled Python, with an error if it
   fails, for example a firewall blocking python.exe.
 * server and monitor: a "No night today" button on the dashboard, sent through
