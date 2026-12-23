@@ -44,7 +44,7 @@ CONTACT_EMAIL = "peter.franek@gmail.com"
 INSTALLER_URL = "https://github.com/franp9am/enoughy/releases/latest/download/enoughy-setup.exe"
 
 # The command on enoughy.com/linux, the same as in the README.
-LINUX_COMMAND = 'sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/main/linux/get.sh)" - main'
+LINUX_COMMAND = 'sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/main/linux/get.sh)"'
 
 # The public pages, the ones worth finding by a search. The front page is
 # listed as /, where a stranger meets it; /intro is the same page for a parent.

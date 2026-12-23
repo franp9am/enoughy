@@ -106,7 +106,7 @@ breaks. Tried on Fedora and Ubuntu with GNOME, and on Fedora with Hyprland. Need
 systemd and a desktop that shows notifications. In a terminal, from an administrator's
 account:
 
-    sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/main/linux/get.sh)" - main
+    sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/main/linux/get.sh)"
 
 It asks which account is the child's, for the setup code of dashboard mode or for
 offline mode without one, and for the daily limit and the night time. No reboot is

@@ -214,7 +214,7 @@ session stays in front and counts.
 What is left open: a session's own user can bring it back to the front without a
 password (`loginctl activate`), to the lock screen if it was locked. And the monitor
 looks once a tick, at a moment the widget's file gives away, so a script that leaves the
-front just then is never charged; the cure is a tick the child cannot foresee, in the TODO.
+front just then is never charged; the cure is a tick the child cannot foresee.
 
 The setup needs no clone:
 
@@ -225,8 +225,7 @@ sudo-rs 0.2.13, froze at the setup's questions when its input was a pipe.
 
 `get.sh` fetches the source of the latest release, as GitHub packs it for the tag, since
 the release's zip has no launcher and no setup, and runs its `linux/install.sh`. A
-branch or a tag can be named instead; until a release has Linux in it, that is the way
-to install it:
+branch or a tag can be named instead:
 
     sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/release-1.5/linux/get.sh)" - release-1.5
 
@@ -298,7 +297,7 @@ padded block is built and compared whole, against the key in `release_key.txt`, 
 modulus and its exponent, a line of hex each. A machine checks a release with the key
 of the release it runs, never with the one that comes. `release.ps1`
 refuses to sign with a key that `release_key.txt` is not the public half of. The
-releases 1.4.0 to 1.4.3 check with a `release_key.cer` they brought themselves, by an
+releases 1.4.0 to 1.4.4 check with a `release_key.cer` they brought themselves, by an
 `update.ps1` that was the whole updater then.
 
 Installs up to 1.3.2 have everything under `C:\ProgramData`, the monitor's files in
