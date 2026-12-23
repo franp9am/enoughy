@@ -115,9 +115,11 @@ to change the answers or to add a second child.
 
 What differs from Windows:
 
-* A locked screen counts as time. To pause it, the child logs out or puts the computer
-  to sleep. Best let it fall asleep by itself after 10 minutes without use, on battery
-  and plugged in, in the power settings.
+* A locked screen does not count, as on Windows, but it looks different: within a minute
+  of locking, the login screen comes up, and the child logs in there to go on. Programs
+  keep running meanwhile. Where the computer has no login screen, or the desktop does not
+  say when it is locked, a locked screen counts as time; the child then logs out or puts
+  the computer to sleep to pause it.
 * The settings are in `/var/lib/enoughy/data/<child>/settings.json`, which only root
   can open.
 

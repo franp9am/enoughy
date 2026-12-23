@@ -25,7 +25,7 @@ REPO = Path(__file__).resolve().parent.parent
 # state by it; in a test it names the test's.
 MACHINE_CONFIG = "from pathlib import Path\nDATA_DIR = Path(__file__).parent.parent.parent / 'state' / 'data'\n"
 # the updater downloads by them
-OS_MODULES = [REPO / "monitor" / name for name in ("os_tooling.py", "os_windows.py", "os_linux.py", "linux_lock.py")]
+OS_MODULES = [REPO / "monitor" / name for name in ("os_tooling.py", "os_windows.py", "os_linux.py")]
 
 
 def openssl(*arguments) -> None:

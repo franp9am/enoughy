@@ -6,7 +6,7 @@ For whoever changes the code, runs the server or makes a release.
 
 * `monitor/` -- runs as SYSTEM from boot, counts the child's session time and shuts the
   machine down. It counts, and shuts down, only while the child is logged in with the
-  screen unlocked; on Linux a locked screen counts too. `settings.py` is what the parent changes, `config.py` what is fixed.
+  screen unlocked. `settings.py` is what the parent changes, `config.py` what is fixed.
 * `widget/` -- the "time left" box, cosmetic: the child may hide or kill it. Next to it
   `enter_code.py`, the dialog behind the "Extra time" shortcut.
 * `launcher/` -- what only a setup brings and no release replaces: the launcher, which
@@ -196,11 +196,24 @@ before a shutdown does: `0 min ⏳ → ⏻ 3 min`. The last is the updater's dow
 PowerShell on Windows, since Python never fetches a root certificate that Windows lacks,
 and by Python itself on Linux.
 
-A locked screen counts as time, unlike on Windows. logind lets a session's own user
-mark it as locked, with one command and no password, and no setting forbids it, so a
-child could stop the count and play on; Hyprland's locker never sets the mark anyway.
-The time stops when the child logs out, at a switch of user and while the machine
-sleeps. The setup says so at its end.
+A locked screen does not count, but not on the desktop's word. logind lets a session's
+own user mark it as locked, with one command and no password, and the lock screen itself
+is part of the desktop, the child's own process: whoever stopped the count on either
+would let a child stop it and play on. What the child cannot bend is which session is in
+front, since a session that is not has no screen and no keyboard. So `user_logged_in`
+counts a session in front whatever it says, and when it says "locked", by logind's mark
+or by Hyprland's answer on its socket (its locker never sets the mark), asks the display
+manager for the login screen: GDM by its own call, LightDM and SDDM by the one they
+share, which nobody has tried yet. From the next tick the session is not in front and
+the time stands still, as at a switch of user, a logout and while the machine sleeps.
+A child who only says "locked" gets the login screen for it, so the lie buys nothing,
+and that is why anybody's word for "locked" will do. Without a display manager the
+session stays in front and counts.
+
+What is left open: a session's own user can bring it back to the front without a
+password (`loginctl activate`), to the lock screen if it was locked. And the monitor
+looks once a tick, at a moment the widget's file gives away, so a script that leaves the
+front just then is never charged; the cure is a tick the child cannot foresee, in the TODO.
 
 The setup needs no clone:
 

@@ -38,6 +38,13 @@
 
 ## Linux
 
+* the tick at a moment the child cannot foresee, a sleep of 20 to 40 seconds by
+  chance: today a script that leaves the front at each check, by a switch of
+  screen and back, is never charged.
+* the login screen for a locked one, tried under GNOME with GDM on Ubuntu only:
+  on Fedora; with SDDM and LightDM, whose call nobody has tried; on Hyprland,
+  whose answer is now taken from any socket in the child's folder; and whether
+  the child is back in their session after one password, not two.
 * the widget is a window of X, tried on GNOME and on Hyprland. Where a desktop does not
   keep it on top, or runs no Xwayland, an adapter of that desktop's own reads
   the same file: a Waybar module on Hyprland, an extension on GNOME.
