@@ -183,79 +183,10 @@ ones, like the setup script, are tried by hand.
 
 ## Linux
 
-A first version, very experimental and not promoted yet, tried on Fedora with GNOME and
-Hyprland and on Ubuntu with GNOME: the monitor, the messages, the codes, the dashboard,
-the widget and the updates.
-
-`monitor/os_tooling.py` is all the rest of the code knows of the system; it takes its
-seven answers from `os_windows.py` or `os_linux.py`. The Linux one asks systemd alone, so
-it is not Fedora's: logind for who is at the screen, where a session counts when it is a
-user's and in the foreground; `notify-send` as the child for a message; a
-transient timer, `enoughy-shutdown`, for the shutdown's countdown, which the child
-cannot stop. Windows itself says how long that countdown is, so on Linux the message
-before a shutdown does: `0 min ⏳ → ⏻ 3 min`. The last is the updater's download: by
-PowerShell on Windows, since Python never fetches a root certificate that Windows lacks,
-and by Python itself on Linux.
-
-A locked screen does not count, but not on the desktop's word. logind lets a session's
-own user mark it as locked, with one command and no password, and the lock screen itself
-is part of the desktop, the child's own process: whoever stopped the count on either
-would let a child stop it and play on. What the child cannot bend is which session is in
-front, since a session that is not has no screen and no keyboard. So `user_logged_in`
-counts a session in front whatever it says, and when it says "locked", by logind's mark
-or by Hyprland's answer on its socket (its locker never sets the mark), asks the display
-manager for the login screen: GDM by its own call, LightDM and SDDM by the one they
-share, which nobody has tried yet. From the next tick the session is not in front and
-the time stands still, as at a switch of user, a logout and while the machine sleeps.
-A child who only says "locked" gets the login screen for it, so the lie buys nothing,
-and that is why anybody's word for "locked" will do. Without a display manager the
-session stays in front and counts.
-
-What is left open: a session's own user can bring it back to the front without a
-password (`loginctl activate`), to the lock screen if it was locked. And the monitor
-looks once a tick, at a moment the widget's file gives away, so a script that leaves the
-front just then is never charged; the cure is a tick the child cannot foresee.
-
-The setup needs no clone:
-
-    sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/main/linux/get.sh)"
-
-It is the same on every distribution. Not `curl ... | sudo bash`: the sudo of Ubuntu 26.04,
-sudo-rs 0.2.13, froze at the setup's questions when its input was a pipe.
-
-`get.sh` fetches the source of the latest release, as GitHub packs it for the tag, since
-the release's zip has no launcher and no setup, and runs its `linux/install.sh`. A
-branch or a tag can be named instead:
-
-    sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/release-1.5/linux/get.sh)" - release-1.5
-
-What it fetches is trusted because it comes from GitHub over https, as the script itself
-does; the signature is checked only on updates.
-
-`sudo ./linux/install.sh` does the same from a clone. It asks what the Windows setup asks,
-and `sudo /opt/enoughy/uninstall.sh` removes everything. The code is in `/opt/enoughy`, laid out
-as on Windows, with `launcher.py`, `run_latest.py` and `uninstall.sh` beside the release folder; the
-systemd unit `enoughy` runs the launcher, and that the monitor. The data is in `/var/lib/enoughy/data`, root's
-alone. `/var/lib/enoughy/shared/<child>` is root's too, and the child owns only
-`extra_time.txt` in it: were the folder the child's, a link planted under a name root
-writes to would aim that write at any file of the machine. The child types a code in
-"Extra time" among the apps, or as `enoughy-code 60:ab12`.
-
-The widget is the Windows one, with the calls Tk has no word for swapped: on Linux it
-is a window of X, which a Wayland desktop shows through Xwayland, and one the window
-manager leaves alone, so it stays in its corner above the others. It starts at every
-login, from `/etc/xdg/autostart`, and ends at once for an account that is no child's.
-It has no hide key there.
-
-Updates work as on Windows, by the same releases and the same `update.py`, with
-`UPDATE_MODE` and `FETCHED` in `/var/lib/enoughy`; `launcher.py` is `launcher.ps1` in
-Python. One zip serves both systems, so a release folder holds the files of both.
-Until a release is made from this branch, the latest one has no `update.py`, and no
-Linux machine takes anything.
-
-After a change, the setup again; `journalctl -u enoughy` and
-`/var/lib/enoughy/data/crash.log` say what went wrong. A folder that an update brought
-with a higher version is the one that runs, and the script says so.
+Very experimental and not promoted. `monitor/os_linux.py` answers by systemd what
+`os_windows.py` answers on Windows; `linux/install.sh` sets it up in `/opt/enoughy`, with
+the data in `/var/lib/enoughy`, and the updates are the same releases by the same
+`update.py`. `journalctl -u enoughy` and `/var/lib/enoughy/data/crash.log` say what went wrong.
 
 ## Releasing
 
