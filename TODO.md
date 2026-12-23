@@ -39,6 +39,9 @@
 
 * test more: other desktops and login screens, and a real machine, since the VM
   cannot sleep.
+* at the next release: `- main` off the end of the install command, in the README
+  and in `server/app.py`, which then installs the release. Until then a Linux
+  setup takes the branch, for the setup's question on Hyprland's second password.
 
 ## Later
 

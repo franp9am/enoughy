@@ -255,6 +255,31 @@ systemctl daemon-reload
 systemctl enable --quiet enoughy.service
 systemctl restart enoughy.service
 
+# --- Hyprland: one password after a locked screen, not two ---
+
+# The login screen's password brings the child back to a session where Hyprland's
+# own locker still stands and asks again. The login screen says "unlock" through
+# logind, and hypridle passes that on once it has a command for it. The file is
+# the child's, so it is read and changed as the child: root would follow a link
+# planted there.
+as_child() { runuser -u "$CHILD" -- "$@"; }
+hypridle_conf=$(getent passwd "$CHILD" | cut -d: -f6)/.config/hypr/hypridle.conf
+unlock_line="unlock_cmd = pkill -USR1 hyprlock"
+if as_child test -f "$hypridle_conf" && ! as_child grep -qE '^\s*unlock_cmd\s*=' "$hypridle_conf"; then
+    echo
+    echo "$CHILD uses Hyprland. After a locked screen it would ask for the password twice, at the"
+    echo "login screen and at Hyprland's own lock. One line in $hypridle_conf"
+    echo "lets the first password open both:"
+    echo "    $unlock_line"
+    read -rp "Add it? [Y/n] " answer
+    if [ "$answer" != n ] && [ "$answer" != N ] && as_child grep -qE '^\s*general\s*\{' "$hypridle_conf" \
+        && as_child sed -i -E "0,/^\s*general\s*\{.*/s//&\n    $unlock_line/" "$hypridle_conf"; then
+        echo "Added; it holds from the next login of $CHILD."
+    else
+        echo "Not added. It belongs between the braces of \"general\" in that file."
+    fi
+fi
+
 echo
 echo "Enoughy $VERSION counts the time of $CHILD from now on; no reboot is needed. The time left"
 echo "shows in the corner of the screen from the next login of $CHILD."

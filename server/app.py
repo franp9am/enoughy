@@ -43,8 +43,9 @@ CONTACT_EMAIL = "peter.franek@gmail.com"
 # that page, since it is typed on the child's computer, not clicked.
 INSTALLER_URL = "https://github.com/franp9am/enoughy/releases/latest/download/enoughy-setup.exe"
 
-# The command on enoughy.com/linux, the same as in the README.
-LINUX_COMMAND = 'sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/main/linux/get.sh)"'
+# The command on enoughy.com/linux, the same as in the README. `- main` installs
+# the branch and not the latest release, while Linux is tried out between releases.
+LINUX_COMMAND = 'sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/main/linux/get.sh)" - main'
 
 # The public pages, the ones worth finding by a search. The front page is
 # listed as /, where a stranger meets it; /intro is the same page for a parent.
