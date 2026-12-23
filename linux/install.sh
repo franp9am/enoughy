@@ -267,16 +267,13 @@ hypridle_conf=$(getent passwd "$CHILD" | cut -d: -f6)/.config/hypr/hypridle.conf
 unlock_line="unlock_cmd = pkill -USR1 hyprlock"
 if as_child test -f "$hypridle_conf" && ! as_child grep -qE '^\s*unlock_cmd\s*=' "$hypridle_conf"; then
     echo
-    echo "$CHILD uses Hyprland. After a locked screen it would ask for the password twice, at the"
-    echo "login screen and at Hyprland's own lock. One line in $hypridle_conf"
-    echo "lets the first password open both:"
-    echo "    $unlock_line"
-    read -rp "Add it? [Y/n] " answer
-    if [ "$answer" != n ] && [ "$answer" != N ] && as_child grep -qE '^\s*general\s*\{' "$hypridle_conf" \
+    if as_child grep -qE '^\s*general\s*\{' "$hypridle_conf" \
         && as_child sed -i -E "0,/^\s*general\s*\{.*/s//&\n    $unlock_line/" "$hypridle_conf"; then
-        echo "Added; it holds from the next login of $CHILD."
+        echo "Hyprland: added \"$unlock_line\" to $hypridle_conf,"
+        echo "so that after a locked screen the login screen's password is the only one asked."
     else
-        echo "Not added. It belongs between the braces of \"general\" in that file."
+        echo "Hyprland: after a locked screen $CHILD is asked for the password twice. To make it once,"
+        echo "add \"$unlock_line\" between the braces of \"general\" in $hypridle_conf."
     fi
 fi
 
