@@ -112,7 +112,7 @@ def test_the_three_pages_behind_the_front_page_are_public(client, anna):
         answer = client.get(path)
         assert answer.status_code == 200
         assert heading in answer.text
-        assert 'href="https://testserver/intro">' in answer.text  # back to the front page
+        assert '<a class="back" href="https://testserver/">' in answer.text  # back to the front address
 
 
 def test_without_login_a_parent_page_sends_to_the_form(client, anna):
