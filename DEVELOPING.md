@@ -6,7 +6,7 @@ For whoever changes the code, runs the server or makes a release.
 
 * `monitor/` -- runs as SYSTEM from boot, counts the child's session time and shuts the
   machine down. It counts, and shuts down, only while the child is logged in with the
-  screen unlocked; on Linux a locked screen counts too. `settings.py` is what the parent changes, `config.py` what is fixed.
+  screen unlocked. `settings.py` is what the parent changes, `config.py` what is fixed.
 * `widget/` -- the "time left" box, cosmetic: the child may hide or kill it. Next to it
   `enter_code.py`, the dialog behind the "Extra time" shortcut.
 * `launcher/` -- what only a setup brings and no release replaces: the launcher, which
@@ -183,66 +183,10 @@ ones, like the setup script, are tried by hand.
 
 ## Linux
 
-A first version, on the branch `linux`, tried on Fedora with GNOME and Hyprland: the monitor, the
-messages, the codes, the dashboard, the widget and the updates.
-
-`monitor/os_tooling.py` is all the rest of the code knows of the system; it takes its
-seven answers from `os_windows.py` or `os_linux.py`. The Linux one asks systemd alone, so
-it is not Fedora's: logind for who is at the screen, where a session counts when it is a
-user's, in the foreground and not locked; `notify-send` as the child for a message; a
-transient timer, `enoughy-shutdown`, for the shutdown's countdown, which the child
-cannot stop. Windows itself says how long that countdown is, so on Linux the message
-before a shutdown does: `0 min ⏳ → ⏻ 3 min`. The last is the updater's download: by
-PowerShell on Windows, since Python never fetches a root certificate that Windows lacks,
-and by Python itself on Linux.
-
-A locked screen counts as time, unlike on Windows. logind lets a session's own user
-mark it as locked, with one command and no password, and no setting forbids it, so a
-child could stop the count and play on; Hyprland's locker never sets the mark anyway.
-The time stops when the child logs out, at a switch of user and while the machine
-sleeps. The setup says so at its end.
-
-The setup needs no clone:
-
-    sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/main/linux/get.sh)"
-
-It is the same on every distribution. Not `curl ... | sudo bash`: the sudo of Ubuntu 26.04,
-sudo-rs 0.2.13, froze at the setup's questions when its input was a pipe.
-
-`get.sh` fetches the source of the latest release, as GitHub packs it for the tag, since
-the release's zip has no launcher and no setup, and runs its `linux/install.sh`. A
-branch or a tag can be named instead; until a release is made from the branch `linux`,
-that is the way to install it:
-
-    sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/linux/linux/get.sh)" - linux
-
-What it fetches is trusted because it comes from GitHub over https, as the script itself
-does; the signature is checked only on updates.
-
-`sudo ./linux/install.sh` does the same from a clone. It asks what the Windows setup asks,
-and `sudo /opt/enoughy/uninstall.sh` removes everything. The code is in `/opt/enoughy`, laid out
-as on Windows, with `launcher.py`, `run_latest.py` and `uninstall.sh` beside the release folder; the
-systemd unit `enoughy` runs the launcher, and that the monitor. The data is in `/var/lib/enoughy/data`, root's
-alone. `/var/lib/enoughy/shared/<child>` is root's too, and the child owns only
-`extra_time.txt` in it: were the folder the child's, a link planted under a name root
-writes to would aim that write at any file of the machine. The child types a code in
-"Extra time" among the apps, or as `enoughy-code 60:ab12`.
-
-The widget is the Windows one, with the calls Tk has no word for swapped: on Linux it
-is a window of X, which a Wayland desktop shows through Xwayland, and one the window
-manager leaves alone, so it stays in its corner above the others. It starts at every
-login, from `/etc/xdg/autostart`, and ends at once for an account that is no child's.
-It has no hide key there.
-
-Updates work as on Windows, by the same releases and the same `update.py`, with
-`UPDATE_MODE` and `FETCHED` in `/var/lib/enoughy`; `launcher.py` is `launcher.ps1` in
-Python. One zip serves both systems, so a release folder holds the files of both.
-Until a release is made from this branch, the latest one has no `update.py`, and no
-Linux machine takes anything.
-
-After a change, the setup again; `journalctl -u enoughy` and
-`/var/lib/enoughy/data/crash.log` say what went wrong. A folder that an update brought
-with a higher version is the one that runs, and the script says so.
+Very experimental and not promoted. `monitor/os_linux.py` answers by systemd what
+`os_windows.py` answers on Windows; `linux/install.sh` sets it up in `/opt/enoughy`, with
+the data in `/var/lib/enoughy`, and the updates are the same releases by the same
+`update.py`. `journalctl -u enoughy` and `/var/lib/enoughy/data/crash.log` say what went wrong.
 
 ## Releasing
 
@@ -284,7 +228,7 @@ padded block is built and compared whole, against the key in `release_key.txt`, 
 modulus and its exponent, a line of hex each. A machine checks a release with the key
 of the release it runs, never with the one that comes. `release.ps1`
 refuses to sign with a key that `release_key.txt` is not the public half of. The
-releases 1.4.0 to 1.4.3 check with a `release_key.cer` they brought themselves, by an
+releases 1.4.0 to 1.4.4 check with a `release_key.cer` they brought themselves, by an
 `update.ps1` that was the whole updater then.
 
 Installs up to 1.3.2 have everything under `C:\ProgramData`, the monitor's files in

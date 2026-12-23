@@ -198,25 +198,6 @@ hours="no night"
 [ -z "$day_starts" ] || hours="from $day_starts until $night_starts"
 echo "In force for $CHILD: $minutes minutes a day, $hours."
 
-# --- the locked screen ---
-
-# `counts` or `free`; a setup run again keeps the answer. Where it is free the
-# monitor asks the desktop itself, never logind's mark, which the child sets
-# with one command (linux_lock.py). A machine without the file counts.
-locked_screen=$(cat "$CHILD_DATA/LOCKED_SCREEN" 2> /dev/null || echo free)
-if [ "$locked_screen" = free ]; then default=n; hint="y/N"; else default=y; hint="Y/n"; fi
-echo "The time at a locked screen can count or not."
-echo "WARNING: not counting works under GNOME and Hyprland only so far. On any other desktop the time"
-echo "goes on at a locked screen, whatever the answer here. And it rests on the desktop's own"
-echo "word, so a child who knows how to tamper with the desktop could pause the time unseen."
-while true; do   # asked again after a typo: the setup is half done by here
-    read -rp "Does the time at a locked screen count? [$hint] " answer || die "No answer to the last question."
-    case ${answer:-$default} in
-        [Yy]*) locked_screen=counts; break ;;
-        [Nn]*) locked_screen=free; break ;;
-    esac
-done
-echo "$locked_screen" > "$CHILD_DATA/LOCKED_SCREEN"
 umask 022
 
 # --- the service, the time left in the corner, and the way to type a code ---
@@ -283,13 +264,10 @@ if [ ! -f "$CHILD_DATA/child_token.txt" ]; then
     echo "The page that makes the extra-time codes, to open and bookmark on the parent's phone:"
     echo "    $SERVER/extra-time-codes#$label=$(cat "$CHILD_DATA/secret.txt")"
 fi
-if [ "$locked_screen" = free ]; then
-    echo "A locked screen does not count as time under GNOME and Hyprland. On any other desktop it does, and"
-    echo "there $CHILD logs out or puts the computer to sleep to pause it."
-else
-    echo "A locked screen counts as time too. To pause it, $CHILD logs out or puts the computer to"
-    echo "sleep. Best let it fall asleep by itself after 10 minutes without use, in its power settings."
-fi
+echo "A locked screen does not count as time: once $CHILD locks it, the login screen comes up within"
+echo "a minute, and there the time stands still. That needs a login screen (GDM, SDDM or LightDM)"
+echo "and a desktop that says when it is locked; elsewhere a locked screen counts, and $CHILD logs"
+echo "out or puts the computer to sleep to pause the time."
 echo "Time on any other account is not counted, so every other account needs a password"
 echo "the child does not know."
 echo "To remove enoughy: sudo $CODE_DIR/uninstall.sh"

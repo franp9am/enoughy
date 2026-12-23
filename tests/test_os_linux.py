@@ -1,6 +1,11 @@
 """The Linux backend against a logind and a systemd that are only pretended:
 what it asks of them, and what it makes of their answers."""
+import json
+import socket
 import subprocess
+import tempfile
+import threading
+from pathlib import Path
 
 import pytest
 
@@ -17,6 +22,7 @@ class FakeSystemd:
         self.sessions = {}
         self.vanished = set()  # listed, and gone by the time it is shown
         self.logind_down = False
+        self.refused = set()  # the names on the system's bus where nobody answers
         self.commands = []
 
     def run(self, command):
@@ -30,6 +36,8 @@ class FakeSystemd:
                 return answer(1)
             return answer(0, "".join(f"{k}={v}\n" for k, v in self.sessions[command[2]].items()))
         self.commands.append(command)
+        if command[:3] == ["busctl", "--system", "call"] and command[3] in self.refused:
+            return answer(1)
         return answer(0)
 
 
@@ -60,53 +68,121 @@ def test_nobody_is_at_a_background_screen_or_in_a_session_of_the_system(systemd,
     assert not os_linux.user_logged_in("kid")
 
 
-def test_a_locked_screen_counts_since_the_child_can_set_the_mark_by_hand(systemd):
+LOGIN_SCREEN_OF_GDM = ["busctl", "--system", "call", "org.gnome.DisplayManager",
+                       "/org/gnome/DisplayManager/LocalDisplayFactory",
+                       "org.gnome.DisplayManager.LocalDisplayFactory", "CreateTransientDisplay"]
+
+
+def test_a_screen_marked_locked_still_counts_and_is_sent_to_the_login_screen(systemd):
+    # the child sets the mark by hand with one command: it stops no count, it costs them the screen
     systemd.sessions = {"3": session("kid", LockedHint="yes")}
     assert os_linux.user_logged_in("kid")
+    assert systemd.commands == [LOGIN_SCREEN_OF_GDM]
+
+
+def test_behind_the_login_screen_the_session_is_not_in_front_and_nothing_more_is_asked(systemd):
+    systemd.sessions = {"3": session("kid", LockedHint="yes", Active="no"), "c1": session("gdm", Class="greeter")}
+    assert not os_linux.user_logged_in("kid")
+    assert systemd.commands == []
+
+
+def test_an_unlocked_screen_and_another_s_locked_one_are_left_alone(systemd):
+    systemd.sessions = {"3": session("kid"), "7": session("parent", LockedHint="yes", Active="no")}
+    assert os_linux.user_logged_in("kid")
+    assert systemd.commands == []
+
+
+def test_where_gdm_does_not_answer_the_other_display_managers_are_asked(systemd):
+    systemd.refused = {"org.gnome.DisplayManager"}
+    systemd.sessions = {"3": session("kid", LockedHint="yes")}
+    assert os_linux.user_logged_in("kid")
+    assert [command[3] for command in systemd.commands] == ["org.gnome.DisplayManager", "org.freedesktop.DisplayManager"]
+    assert systemd.commands[-1][-1] == "SwitchToGreeter"
+
+
+def test_without_any_login_screen_a_locked_screen_goes_on_counting(systemd, monkeypatch):
+    systemd.refused = {"org.gnome.DisplayManager", "org.freedesktop.DisplayManager"}
+    systemd.sessions = {"3": session("kid", LockedHint="yes")}
+    assert os_linux.user_logged_in("kid")
+    def hang(command):
+        if command[0] == "busctl":
+            raise OSError("busctl gave no answer")
+        return systemd.run(command)
+    monkeypatch.setattr(os_linux, "_run", hang)
+    assert os_linux.user_logged_in("kid")
+
+
+class FakeHyprland:
+    """Answers one question on a socket where Hyprland has its own."""
+
+    def __init__(self, runtime, uid: int, answer: bytes):
+        folder = runtime / str(uid) / "hypr" / "signature"
+        folder.mkdir(parents=True)
+        self.asked = []
+        self.listening = socket.socket(socket.AF_UNIX)
+        self.listening.bind(str(folder / ".socket.sock"))
+        self.listening.listen()
+        threading.Thread(target=self.serve, args=(answer,), daemon=True).start()
+
+    def serve(self, answer: bytes):
+        while True:
+            try:
+                asking, _ = self.listening.accept()
+            except OSError:
+                return
+            with asking:
+                question = asking.recv(64)
+                if not question:
+                    continue  # connected and left without asking, which is no question
+                self.asked.append(question)
+                asking.sendall(answer)
 
 
 @pytest.fixture
-def locked_screen_is_free(systemd, monkeypatch, tmp_path):
-    """The parent chose that a locked screen does not count; the desktop's answer is the test's."""
-    (tmp_path / "kid").mkdir()
-    (tmp_path / "kid" / os_linux.LOCKED_SCREEN_FILE).write_text("free\n")
-    monkeypatch.setattr(os_linux, "DATA_DIR", tmp_path)
-    monkeypatch.setattr(os_linux.pwd, "getpwnam", lambda user: type("Entry", (), {"pw_uid": 1001})())
-    desktop = {"locked": True, "asked": []}
-    monkeypatch.setattr(os_linux.linux_lock, "screen_locked",
-                        lambda session, uid: desktop["asked"].append((session, uid)) or desktop["locked"])
-    return desktop
+def runtime(monkeypatch):
+    """The folder of the users' runtime folders, the kid's being 1001. Short, as a socket's path must be."""
+    with tempfile.TemporaryDirectory(prefix="eny") as folder:
+        monkeypatch.setattr(os_linux, "RUNTIME_DIR", Path(folder))
+        monkeypatch.setattr(os_linux.pwd, "getpwnam", lambda user: type("Entry", (), {"pw_uid": 1001})())
+        yield Path(folder)
 
 
-def test_where_the_parent_chose_so_a_screen_the_desktop_calls_locked_does_not_count(systemd, locked_screen_is_free):
-    systemd.sessions = {"3": session("kid", Id="3")}
+@pytest.mark.parametrize("answer, locked", [
+    (json.dumps({"locked": True}).encode(), True),
+    (json.dumps({"locked": False}).encode(), False),
+    (b"unknown request", False),  # a Hyprland from before the question existed
+    (b'{"locked": "yes"}', False),
+    (b"[]", False),
+])
+def test_hyprland_is_asked_on_its_socket_and_only_a_plain_yes_sends_to_the_login_screen(systemd, runtime, answer, locked):
+    hyprland = FakeHyprland(runtime, 1001, answer)
+    systemd.sessions = {"3": session("kid")}
+    assert os_linux.user_logged_in("kid")
+    assert hyprland.asked == [b"j/locked"]
+    assert systemd.commands == ([LOGIN_SCREEN_OF_GDM] if locked else [])
+    hyprland.listening.close()
+
+
+def test_hyprland_is_not_asked_for_a_child_who_is_not_in_front(systemd, runtime):
+    hyprland = FakeHyprland(runtime, 1001, json.dumps({"locked": True}).encode())
+    systemd.sessions = {"3": session("kid", Active="no")}
     assert not os_linux.user_logged_in("kid")
-    assert locked_screen_is_free["asked"] == [("3", 1001)]
-    locked_screen_is_free["locked"] = False
+    assert hyprland.asked == [] and systemd.commands == []
+    hyprland.listening.close()
+
+
+def test_without_a_socket_with_a_dead_one_or_without_the_account_hyprland_is_not_locked(systemd, runtime, monkeypatch):
+    systemd.sessions = {"3": session("kid")}
     assert os_linux.user_logged_in("kid")
-
-
-def test_logind_s_mark_alone_stops_no_count_there_either(systemd, locked_screen_is_free):
-    locked_screen_is_free["locked"] = False
-    systemd.sessions = {"3": session("kid", Id="3", LockedHint="yes")}
+    folder = runtime / "1001" / "hypr" / "signature"
+    folder.mkdir(parents=True)
+    (folder / ".socket.sock").write_text("no socket")
     assert os_linux.user_logged_in("kid")
-
-
-@pytest.mark.parametrize("content", ["counts\n", "", "anything else", None])
-def test_without_the_parent_s_word_the_desktop_is_not_even_asked(systemd, locked_screen_is_free, tmp_path, content):
-    file = tmp_path / "kid" / os_linux.LOCKED_SCREEN_FILE
-    file.unlink() if content is None else file.write_text(content)
-    systemd.sessions = {"3": session("kid", Id="3")}
-    assert os_linux.user_logged_in("kid")
-    assert locked_screen_is_free["asked"] == []
-
-
-def test_a_child_whose_account_cannot_be_looked_up_counts_as_here(systemd, locked_screen_is_free, monkeypatch):
     def unknown(user):
         raise KeyError(user)
     monkeypatch.setattr(os_linux.pwd, "getpwnam", unknown)
-    systemd.sessions = {"3": session("kid", Id="3")}
     assert os_linux.user_logged_in("kid")
+    assert systemd.commands == []
 
 
 def test_switching_to_a_parents_locked_screen_is_nobody_else_at_the_screen(systemd):

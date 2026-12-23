@@ -8,8 +8,6 @@
   syncs for a child it logged off, the startup enables an account allowed again,
   the uninstall enables it. First on the VM: Home, and a child with a Microsoft
   account. Unlike today, a monitor that breaks leaves the child locked out.
-* monitor: update failures are not reported to the server; at least put them
-  into the children's outbox. What they show decides the download item under Later.
 * monitor and installer: close Safe Mode, where the scheduled task does not run,
   by `reagentc /disable` at each start, restored by the uninstall.
 * monitor: drop the rule that the window is at least an hour, in
@@ -39,18 +37,8 @@
 
 ## Linux
 
-* the widget is a window of X, tried on GNOME and on Hyprland. Where a desktop does not
-  keep it on top, or runs no Xwayland, an adapter of that desktop's own reads
-  the same file: a Waybar module on Hyprland, an extension on GNOME.
-* before the first release from this branch, on Windows: `test_launcher.py`,
-  which now runs `update.py` behind `update.ps1`; the new check of
-  `release_key.txt` in `release.ps1`; the setup, the monitor and the widget,
-  whose Windows calls were moved into `os_windows.py` and a block of the widget.
-* at the first release with Linux in it: `- main` off the end of the install command,
-  in the README and in `server/app.py`, which then installs the release.
-* on a real machine, since the VM cannot sleep: the time stands still during sleep.
-* tried on Fedora only, with GNOME and with Hyprland. On Omarchy: whether the widget
-  starts by itself, the messages, and the packages the setup fetches by pacman.
+* test more: other desktops and login screens, and a real machine, since the VM
+  cannot sleep.
 
 ## Later
 

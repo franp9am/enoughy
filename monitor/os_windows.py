@@ -17,6 +17,7 @@ NO_TIMEOUT = 0
 WAIT_FOR_CLICK = False
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 DOWNLOAD_TIMEOUT_SECONDS = 120  # for the whole of it; the launcher waits meanwhile
+MAX_DOWNLOAD_ERROR_CHARS = 300  # of what PowerShell said of a download that failed
 # None off windows, so importing this module never breaks tests of the pure logic
 _wtsapi32 = ctypes.WinDLL("wtsapi32", use_last_error=True) if hasattr(ctypes, "WinDLL") else None
 
@@ -157,7 +158,10 @@ def download(url: str, target: Path) -> None:
             capture_output=True, check=True, timeout=DOWNLOAD_TIMEOUT_SECONDS, creationflags=CREATE_NO_WINDOW,
         )
     except subprocess.SubprocessError as error:
-        raise ConnectionError(f"no {url}") from error
+        # what PowerShell said of it, up to where it shows the command: the updater reports it
+        said = " ".join((getattr(error, "stderr", None) or b"").decode("oem", errors="replace").split())
+        said = said.split(" At line:")[0][:MAX_DOWNLOAD_ERROR_CHARS]
+        raise ConnectionError(f"no {url}: {said or type(error).__name__}") from error
 
 
 # --- legacy ---

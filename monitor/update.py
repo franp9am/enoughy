@@ -9,6 +9,7 @@ no package installed, so the signature is checked here by hand, against the two
 numbers of the key in release_key.txt. --url is for the test."""
 import datetime
 import hashlib
+import json
 import re
 import shutil
 import sys
@@ -27,6 +28,9 @@ RELEASE_FOLDER_NAME = re.compile(r"v\d+(\.\d+){1,3}")
 # the release after it is checked with. Not what the updater imports: a machine
 # would refuse every release after one of those is renamed; release.ps1 loads them.
 MUST_BRING = ("update.py", "update.ps1", "release_key.txt")
+# A day's first try is often at boot, before the network: only the third that
+# reaches no release is told.
+FAILED_DOWNLOADS_BEFORE_A_REPORT = 3
 # What stands before the hash in a signature of SHA-256, by PKCS #1.
 SHA256_DIGEST_INFO = bytes.fromhex("3031300d060960864801650304020105000420")
 
@@ -35,7 +39,7 @@ def parse_version(text: str) -> tuple:
     return tuple(int(number) for number in text.strip().split("."))
 
 
-def read_line(file: Path) -> str:
+def read_file_or_empty(file: Path) -> str:
     try:
         return file.read_text(encoding="utf-8").strip()
     except OSError:
@@ -84,23 +88,59 @@ def log(text: str, state_dir: Path) -> None:
         f.write(f"--- {now} update: {text}\n")
 
 
+def tell_the_server(text: str, state_dir: Path) -> None:
+    """Into every child's outbox, which the monitor's next sync takes to the
+    server's journal: the one place that shows why a machine stays behind. The
+    outbox is the monitor's, a list of entries as JSON, read and written here by
+    hand, since the updater imports nothing of the monitor. Never raises: no
+    update fails by its report."""
+    try:
+        now = datetime.datetime.now().isoformat(sep=" ", timespec="seconds")
+        for child in (state_dir / "data").iterdir():
+            if not child.is_dir():
+                continue
+            outbox = child / "events_unsent.json"
+            try:
+                unsent = [str(entry) for entry in json.loads(outbox.read_text(encoding="utf-8"))]
+            except (OSError, ValueError, TypeError):
+                unsent = []
+            # no cap here: this adds one entry a day at most, and the monitor's next entry cuts the outbox to its newest 100
+            os_tooling.write_atomically(outbox, json.dumps(unsent + [f"warning: update failed {now}: {text}"]))
+    except Exception:
+        pass
+
+
+def count_failed_download(state_dir: Path, today: str) -> int:
+    """How many tries of today reached no release, this one included."""
+    file = state_dir / "DOWNLOAD_FAILED"  # the day and the count
+    day, _, count = read_file_or_empty(file).partition(" ")
+    count = int(count) + 1 if day == today and count.isdigit() else 1
+    file.write_text(f"{today} {count}", encoding="utf-8")
+    return count
+
+
 def update(release: Path, state_dir: Path, url: str, today: str) -> None:
     root = release.parent  # the release folders, beside the launcher; only administrators write here
     zip_file, signature_file, unpacked = root / "enoughy.zip", root / "enoughy.zip.sig", root / "update.tmp"
 
-    current = parse_version(read_line(release / "VERSION"))
+    current = parse_version(read_file_or_empty(release / "VERSION"))
     remove_releases_before(current, root)
 
-    if read_line(state_dir / "UPDATE_MODE") == "manual":
+    if read_file_or_empty(state_dir / "UPDATE_MODE") == "manual":
         return
-    if read_line(state_dir / "FETCHED") == today:
+    if read_file_or_empty(state_dir / "FETCHED") == today:
         return
 
     try:
         os_tooling.download(f"{url}/enoughy.zip", zip_file)
         os_tooling.download(f"{url}/enoughy.zip.sig", signature_file)
-    except ConnectionError:
-        return  # no network, as at boot, or no release to reach: quietly, the next run tries again
+    except ConnectionError as error:
+        # no network, as at boot, or no release to reach: the next run tries again
+        tries = count_failed_download(state_dir, today)
+        if tries == FAILED_DOWNLOADS_BEFORE_A_REPORT:
+            log(f"{error}, {tries} tries today", state_dir)
+            tell_the_server(f"{error}, {tries} tries today", state_dir)
+        return
 
     key = public_key(release / "release_key.txt")
     if not signature_matches(zip_file.read_bytes(), signature_file.read_bytes(), key):
@@ -109,13 +149,13 @@ def update(release: Path, state_dir: Path, url: str, today: str) -> None:
         shutil.rmtree(unpacked)  # what a run cut off left
     unpack(zip_file, unpacked)
 
-    new = read_line(unpacked / "VERSION")
+    new = read_file_or_empty(unpacked / "VERSION")
     if parse_version(new) > current:  # never downgrades: a rollback is a new version
         for name in MUST_BRING:
             if not (unpacked / name).is_file():
                 raise ValueError(f"the release brings no {name}, so it would be the last one this machine takes")
         unpacked.rename(root / f"v{new}")  # at once: only now is it a release, and it is whole
-        log(f"updated {read_line(release / 'VERSION')} to {new}", state_dir)
+        log(f"updated {read_file_or_empty(release / 'VERSION')} to {new}", state_dir)
     else:
         shutil.rmtree(unpacked)
     zip_file.unlink()
@@ -129,10 +169,11 @@ def main() -> None:
     today = datetime.date.today().isoformat()
     try:
         update(RELEASE, STATE_DIR, url, today)
-    except Exception as error:  # a failure is logged once and waits for tomorrow
+    except Exception as error:  # a failure is logged and reported once and waits for tomorrow
         try:
             log(f"{type(error).__name__}: {error}", STATE_DIR)
             (STATE_DIR / "FETCHED").write_text(today, encoding="utf-8")
+            tell_the_server(f"{type(error).__name__}: {error}", STATE_DIR)
         finally:
             sys.exit(1)
 

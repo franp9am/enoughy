@@ -22,7 +22,7 @@ REPO = Path(__file__).resolve().parent.parent
 # A release's config.py names the machine's folders, and update.py finds the
 # state by it; here it names the test's, three folders up from a release.
 MACHINE_CONFIG = "from pathlib import Path\nDATA_DIR = Path(__file__).parents[3] / 'ProgramData' / 'Enoughy' / 'data'\n"
-OS_MODULES = [REPO / "monitor" / name for name in ("os_tooling.py", "os_windows.py", "os_linux.py", "linux_lock.py")]  # update.py downloads by them
+OS_MODULES = [REPO / "monitor" / name for name in ("os_tooling.py", "os_windows.py", "os_linux.py")]  # update.py downloads by them
 SHA256_PKCS1 = "[Security.Cryptography.HashAlgorithmName]::SHA256, [Security.Cryptography.RSASignaturePadding]::Pkcs1"
 
 

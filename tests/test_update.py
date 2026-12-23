@@ -4,6 +4,7 @@ run against a release served from a local HTTP server, the launcher with a stub
 monitor.py that writes down each start. The keys and the signatures are
 openssl's, so the updater's own arithmetic is checked against another's."""
 import http.server
+import json
 import re
 import shutil
 import subprocess
@@ -24,7 +25,7 @@ REPO = Path(__file__).resolve().parent.parent
 # state by it; in a test it names the test's.
 MACHINE_CONFIG = "from pathlib import Path\nDATA_DIR = Path(__file__).parent.parent.parent / 'state' / 'data'\n"
 # the updater downloads by them
-OS_MODULES = [REPO / "monitor" / name for name in ("os_tooling.py", "os_windows.py", "os_linux.py", "linux_lock.py")]
+OS_MODULES = [REPO / "monitor" / name for name in ("os_tooling.py", "os_windows.py", "os_linux.py")]
 
 
 def openssl(*arguments) -> None:
@@ -221,6 +222,42 @@ def test_without_a_release_to_reach_it_says_nothing_and_the_next_run_tries_again
     assert not result["fetched"]
     make_release(server["dir"], "0.6.0", keys)
     assert run_update(machine, server["url"])["version"] == "0.6.0"
+
+
+def outbox(machine: Path, child: str) -> list:
+    """What the monitor's next sync takes to the server for that child."""
+    file = machine / "state" / "data" / child / "events_unsent.json"
+    return json.loads(file.read_text(encoding="utf-8")) if file.exists() else []
+
+
+def test_a_failure_goes_into_every_childs_outbox_once(machine, server, keys):
+    for child in ("anna", "ben"):
+        (machine / "state" / "data" / child).mkdir()
+    waiting = "time up, attempt 1 2026-09-14 08:00:00"
+    (machine / "state" / "data" / "anna" / "events_unsent.json").write_text(json.dumps([waiting]))
+    make_release(server["dir"], "0.6.0", keys, leave_out="update.py")
+    run_update(machine, server["url"])
+    run_update(machine, server["url"])  # the same day: it waits, and says nothing more
+    [told] = outbox(machine, "ben")
+    assert re.fullmatch(r"warning: update failed \d{4}-\d\d-\d\d \d\d:\d\d:\d\d: ValueError: the release brings no update\.py, .*", told)
+    assert outbox(machine, "anna") == [waiting, told]  # behind what waited there
+
+
+def test_a_release_that_cannot_be_reached_is_told_at_the_third_try_of_a_day(machine, server, keys):
+    (machine / "state" / "data" / "anna").mkdir()
+    run_update(machine, server["url"])  # nothing is served
+    result = run_update(machine, server["url"])
+    assert outbox(machine, "anna") == [] and result["log"] == ""
+    result = run_update(machine, server["url"])
+    [told] = outbox(machine, "anna")
+    assert told.startswith("warning: update failed ") and told.endswith(", 3 tries today")
+    assert f"no {server['url']}/enoughy.zip: " in told and "404" in told  # with the reason
+    assert result["log"].count("3 tries today") == 1
+    result = run_update(machine, server["url"])  # the fourth says nothing more
+    assert len(outbox(machine, "anna")) == 1 and result["log"].count("tries today") == 1
+    assert not result["fetched"]
+    make_release(server["dir"], "0.6.0", keys)
+    assert run_update(machine, server["url"])["version"] == "0.6.0"  # and a release that comes is still taken
 
 
 def test_what_a_run_cut_off_left_unpacked_is_never_installed(machine, server, keys):
