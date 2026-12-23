@@ -1,4 +1,4 @@
-# Screen time limit for a child's Windows or Linux PC
+# Screen time limit for a child's Windows PC
 
 A daily screen-time limit, a range of allowed hours, and a way to grant extra time.
 No Microsoft account. Two modes: dashboard mode, with a web page for the parent, or
@@ -7,8 +7,6 @@ offline mode, where nothing leaves the child's machine.
 Simpler to set up than Microsoft Family Safety, simple rules -- no kid surveillance.
 
 ## Setup on the child's machine
-
-This is for Windows; for Linux see [On Linux](#on-linux-experimental).
 
 1. Download `enoughy-setup.exe` from the latest release,
    https://github.com/franp9am/enoughy/releases/latest, and run it. It asks for
@@ -101,10 +99,12 @@ Then, each time, the page makes one of two codes:
 The child opens "Extra time" -- by typing "extra" in the Start menu, or among the apps
 on Linux -- and pastes the code; the monitor picks it up within a minute and says so.
 
-## On Linux (experimental)
+## On Linux (very experimental)
 
-Tested on Fedora and Ubuntu. Needs systemd and a desktop that shows notifications. In a
-terminal, from an administrator's account:
+A first version, for those who want to try it: expect rough edges, and tell me what
+breaks. Tried on Fedora and Ubuntu with GNOME, and on Fedora with Hyprland. Needs
+systemd and a desktop that shows notifications. In a terminal, from an administrator's
+account:
 
     sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/main/linux/get.sh)" - main
 

@@ -183,13 +183,14 @@ ones, like the setup script, are tried by hand.
 
 ## Linux
 
-A first version, on the branch `linux`, tried on Fedora with GNOME and Hyprland: the monitor, the
-messages, the codes, the dashboard, the widget and the updates.
+A first version, very experimental and not promoted yet, tried on Fedora with GNOME and
+Hyprland and on Ubuntu with GNOME: the monitor, the messages, the codes, the dashboard,
+the widget and the updates.
 
 `monitor/os_tooling.py` is all the rest of the code knows of the system; it takes its
 seven answers from `os_windows.py` or `os_linux.py`. The Linux one asks systemd alone, so
 it is not Fedora's: logind for who is at the screen, where a session counts when it is a
-user's, in the foreground and not locked; `notify-send` as the child for a message; a
+user's and in the foreground; `notify-send` as the child for a message; a
 transient timer, `enoughy-shutdown`, for the shutdown's countdown, which the child
 cannot stop. Windows itself says how long that countdown is, so on Linux the message
 before a shutdown does: `0 min ⏳ → ⏻ 3 min`. The last is the updater's download: by
@@ -224,10 +225,10 @@ sudo-rs 0.2.13, froze at the setup's questions when its input was a pipe.
 
 `get.sh` fetches the source of the latest release, as GitHub packs it for the tag, since
 the release's zip has no launcher and no setup, and runs its `linux/install.sh`. A
-branch or a tag can be named instead; until a release is made from the branch `linux`,
-that is the way to install it:
+branch or a tag can be named instead; until a release has Linux in it, that is the way
+to install it:
 
-    sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/linux/linux/get.sh)" - linux
+    sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/franp9am/enoughy/release-1.5/linux/get.sh)" - release-1.5
 
 What it fetches is trusted because it comes from GitHub over https, as the script itself
 does; the signature is checked only on updates.

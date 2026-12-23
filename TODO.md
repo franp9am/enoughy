@@ -41,10 +41,10 @@
 * the tick at a moment the child cannot foresee, a sleep of 20 to 40 seconds by
   chance: today a script that leaves the front at each check, by a switch of
   screen and back, is never charged.
-* the login screen for a locked one, tried under GNOME with GDM on Ubuntu only:
-  on Fedora; with SDDM and LightDM, whose call nobody has tried; on Hyprland,
-  whose answer is now taken from any socket in the child's folder; and whether
-  the child is back in their session after one password, not two.
+* the login screen for a locked one, tried with GDM, under GNOME on Ubuntu and
+  Fedora and under Hyprland on Fedora: with SDDM and LightDM, whose call nobody
+  has tried; and whether the child is back in their session after one password,
+  not two.
 * the widget is a window of X, tried on GNOME and on Hyprland. Where a desktop does not
   keep it on top, or runs no Xwayland, an adapter of that desktop's own reads
   the same file: a Waybar module on Hyprland, an extension on GNOME.
@@ -55,7 +55,7 @@
 * at the first release with Linux in it: `- main` off the end of the install command,
   in the README and in `server/app.py`, which then installs the release.
 * on a real machine, since the VM cannot sleep: the time stands still during sleep.
-* tried on Fedora only, with GNOME and with Hyprland. On Omarchy: whether the widget
+* tried on Fedora with GNOME and with Hyprland, and on Ubuntu with GNOME. On Omarchy: whether the widget
   starts by itself, the messages, and the packages the setup fetches by pacman.
 
 ## Later
