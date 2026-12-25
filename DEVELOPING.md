@@ -203,6 +203,11 @@ From a PowerShell in the repo folder:
 It writes the version into `monitor/VERSION`, the only place it is written, and
 commits and pushes that. `-NoSign` leaves the setup exe unsigned.
 
+`-Prerelease` publishes the same files as a prerelease, which no installed machine
+takes, for a test by the setup exe. Tested, it becomes the release:
+
+    gh release edit v0.9.0 --prerelease=false --latest
+
 On the machine `launcher.ps1`, the boot task, keeps the monitor running from the release
 folder with the highest version and every ten minutes runs that folder's `update.ps1`.
 That is one line, which calls `update.py` beside it with the Python of the setup: the
