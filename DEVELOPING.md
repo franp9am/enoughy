@@ -39,8 +39,10 @@ under `data\`. What the child may touch is their own folder in
   codes it granted.
 * The shutdown waits three minutes after "time up" and after "Night time"; more time,
   or a later night, arriving in them calls it off. The second shutdown ordered since a
-  grant, a code, a settings change or midnight waits one minute, every later one 30
-  seconds.
+  grant, a code, a settings change or midnight waits one minute, every later one 40
+  seconds. Those 40 are for a server slow to reach, as after a boot: once it has
+  answered and brought neither, ten seconds are left. Offline they always run in full,
+  since a code takes that long to type.
 * The secret for the codes is in `data\<child>\secret.txt`. An administrator can
   replace it; reboot afterwards.
 

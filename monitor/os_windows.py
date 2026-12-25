@@ -103,11 +103,12 @@ def user_logged_in(user: str) -> bool:
         return legacy_user_logged_in(user)
 
 
-def another_user_at_screen(user: str) -> Optional[str]:
-    """The name of somebody other than that user at an unlocked screen, or
-    None; None too on the windows the legacy fallback above is for."""
+def someone_else_at_screen(users: list) -> Optional[str]:
+    """The name of somebody who is none of those users at an unlocked screen,
+    or None; None too on the windows the legacy fallback above is for."""
+    known = [user.lower() for user in users]
     try:
-        others = [name for name in users_at_screen().values() if name.lower() != user.lower()]
+        others = [name for name in users_at_screen().values() if name.lower() not in known]
     except OSError:
         return None
     return others[0] if others else None
@@ -135,7 +136,12 @@ def notify_shutdown(message: str, delay_seconds: int, user: str) -> None:
 
 def order_shutdown(delay_seconds: int) -> None:
     """Force-closes apps and powers off once the delay is over; returns at once."""
-    subprocess.run(["shutdown", "/s", "/f", "/t", str(delay_seconds)], creationflags=CREATE_NO_WINDOW)
+    order = ["shutdown", "/s", "/f", "/t", str(delay_seconds)]
+    if subprocess.run(order, creationflags=CREATE_NO_WINDOW).returncode != 0:
+        # windows refuses a second order while one is pending: the monitor's own
+        # longer countdown, or one the child placed for next year
+        abort_shutdown()
+        subprocess.run(order, creationflags=CREATE_NO_WINDOW)
 
 
 def abort_shutdown() -> None:

@@ -63,7 +63,7 @@ def run(files, data=None, in_force=None):
     """One sync, as the monitor calls it; returns (settings to carry on with, data)."""
     data = day_data() if data is None else data
     in_force = settings() if in_force is None else in_force
-    new_settings = monitor.sync_with_server(data, files["datafile"], NOW, in_force, KID)
+    new_settings, _ = monitor.sync_with_server(data, files["datafile"], NOW, in_force, KID)
     return new_settings, data
 
 

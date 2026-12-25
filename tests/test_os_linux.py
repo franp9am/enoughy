@@ -187,7 +187,7 @@ def test_without_a_socket_with_a_dead_one_or_without_the_account_hyprland_is_not
 
 def test_switching_to_a_parents_locked_screen_is_nobody_else_at_the_screen(systemd):
     systemd.sessions = {"3": session("kid", Active="no"), "7": session("parent", LockedHint="yes")}
-    assert os_linux.another_user_at_screen("kid") is None
+    assert os_linux.someone_else_at_screen(["kid"]) is None
 
 
 def test_a_session_that_ends_between_the_list_and_the_look_is_skipped(systemd):
@@ -200,16 +200,16 @@ def test_a_session_that_ends_between_the_list_and_the_look_is_skipped(systemd):
 def test_without_an_answer_from_logind_the_child_counts_as_here_and_nobody_else_does(systemd):
     systemd.logind_down = True
     assert os_linux.user_logged_in("kid")
-    assert os_linux.another_user_at_screen("kid") is None
+    assert os_linux.someone_else_at_screen(["kid"]) is None
 
 
 def test_another_user_at_the_screen_is_named_and_one_over_ssh_is_not(systemd):
     systemd.sessions = {"3": session("kid", Active="no"), "7": session("parent")}
-    assert os_linux.another_user_at_screen("kid") == "parent"
+    assert os_linux.someone_else_at_screen(["kid"]) == "parent"
     systemd.sessions["7"]["Remote"] = "yes"
-    assert os_linux.another_user_at_screen("kid") is None
+    assert os_linux.someone_else_at_screen(["kid"]) is None
     systemd.sessions = {"3": session("kid")}
-    assert os_linux.another_user_at_screen("kid") is None
+    assert os_linux.someone_else_at_screen(["kid"]) is None
 
 
 def test_a_shutdown_is_a_timer_of_the_system_after_any_earlier_one_is_cleared(systemd):
