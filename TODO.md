@@ -50,7 +50,9 @@
   fails, for example a firewall blocking python.exe.
 * server and monitor: a "No night today" button on the dashboard, sent through
   the sync like a grant and pinned to the parent's date, so one delivered after
-  midnight expires. Monitor release and server deploy go together.
+  midnight expires. With it the monitor reports a night lifted, by the button
+  or by a code, and the dashboard's moon goes out for that day; today the moon
+  stays on after a no-night code. Monitor release and server deploy go together.
 * server: the child's time zone on the dashboard, for a family that travels or
   moves. Until then the night and the day's reset stay at home time.
 * monitor: a window whose night starts before its day starts, `["5:00", "1:00"]`,
