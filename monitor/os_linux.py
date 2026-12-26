@@ -169,6 +169,15 @@ def abort_shutdown() -> None:
     _run(["systemctl", "reset-failed", f"{SHUTDOWN_UNIT}.timer", f"{SHUTDOWN_UNIT}.service"])
 
 
+def is_administrator(user: str) -> Optional[bool]:
+    """Not told here: the setup makes no administrator and unmakes none."""
+    return None
+
+
+def make_administrator(user: str) -> None:
+    raise OSError("only on Windows")
+
+
 def download(url: str, target: Path) -> None:
     """Raises ConnectionError when it does not come."""
     try:

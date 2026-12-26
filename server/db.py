@@ -32,6 +32,11 @@ CREATE TABLE IF NOT EXISTS children (
     -- same as in the install's secret.txt. NULL for a child from before it
     -- existed, until it is put here by hand from that file.
     secret TEXT,
+    -- a parent's "Forgot administrator password": 'wanted' until a sync carries
+    -- it to the monitor, then 'sent' until the next sync says whether the child
+    -- is an administrator now: NULL again if so, 'failed' if not. Added by
+    -- hand to the live database.
+    make_admin TEXT,
     UNIQUE (family_id, name)
 );
 -- A setup code: the six digits the page shows when a child is added and
@@ -89,6 +94,9 @@ CREATE TABLE IF NOT EXISTS status (
     monitor_version TEXT,
     -- how far the child's clock is ahead of UTC; NULL and added the same way
     utc_offset_minutes INTEGER,
+    -- whether the child's account is an administrator of its Windows; NULL
+    -- from a monitor too old to say and from Linux, and added the same way
+    child_is_admin INTEGER,
     PRIMARY KEY (child_id, date)
 );
 """

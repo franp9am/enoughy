@@ -143,6 +143,8 @@ class SyncRequest(BaseModel):
     monitor_version: Annotated[str, Field(max_length=40)] | None = None
     # how far the child's clock is ahead of UTC; None from a monitor too old to say
     utc_offset_minutes: Annotated[int, Field(ge=-14 * 60, le=14 * 60)] | None = None
+    # whether the child's account is a Windows administrator; None from a monitor too old to say, and from Linux
+    child_is_admin: bool | None = None
     # the child's event log entries since the last sync; none from an old monitor
     event_log: list[str] = []
 
@@ -188,6 +190,8 @@ class SettingsChange(BaseModel):
 class SyncResponse(BaseModel):
     pending_grants: list[PendingGrant]
     settings_change: SettingsChange | None = None
+    # a parent forgot the administrator password: the monitor puts the child back into Administrators
+    make_admin: bool = False
 
 
 
@@ -229,10 +233,12 @@ def sync(http_request: Request, sync_request: SyncRequest) -> SyncResponse:
         connection.execute(
             """INSERT INTO status (child_id, date, time_spent_sec, carryover_sec,
                                    granted_sec, remaining_sec, last_tick, updated_at,
-                                   reported_settings, monitor_version, utc_offset_minutes)
+                                   reported_settings, monitor_version, utc_offset_minutes,
+                                   child_is_admin)
                VALUES (:child_id, :date, :time_spent_sec, :carryover_sec,
                        :granted_sec, :remaining_sec, :last_tick, :updated_at,
-                       :reported_settings, :monitor_version, :utc_offset_minutes)
+                       :reported_settings, :monitor_version, :utc_offset_minutes,
+                       :child_is_admin)
                ON CONFLICT (child_id, date) DO UPDATE SET
                    time_spent_sec = :time_spent_sec,
                    carryover_sec = :carryover_sec,
@@ -242,7 +248,8 @@ def sync(http_request: Request, sync_request: SyncRequest) -> SyncResponse:
                    updated_at = :updated_at,
                    reported_settings = :reported_settings,
                    monitor_version = :monitor_version,
-                   utc_offset_minutes = :utc_offset_minutes""",
+                   utc_offset_minutes = :utc_offset_minutes,
+                   child_is_admin = :child_is_admin""",
             {
                 "child_id": child_id,
                 "date": sync_request.date,
@@ -259,8 +266,27 @@ def sync(http_request: Request, sync_request: SyncRequest) -> SyncResponse:
                 ),
                 "monitor_version": sync_request.monitor_version,
                 "utc_offset_minutes": sync_request.utc_offset_minutes,
+                "child_is_admin": sync_request.child_is_admin,
             },
         )
+        # "Forgot administrator password" is sent once, and the next report says how it went
+        asked = connection.execute(
+            "SELECT make_admin FROM children WHERE id = :child_id", {"child_id": child_id}
+        ).fetchone()["make_admin"]
+        make_admin = False
+        if asked is not None:
+            if sync_request.child_is_admin:
+                asked = None
+                log.info(f"child {child_id} is an administrator again")
+            elif asked == "wanted":
+                make_admin, asked = True, "sent"
+            elif asked == "sent":
+                asked = "failed"
+                log.warning(f"child {child_id} was not made an administrator")
+            connection.execute(
+                "UPDATE children SET make_admin = :asked WHERE id = :child_id",
+                {"asked": asked, "child_id": child_id},
+            )
         connection.executemany(
             """UPDATE grants SET acked_at = :now
                WHERE id = :grant_id AND child_id = :child_id AND acked_at IS NULL""",
@@ -307,6 +333,7 @@ def sync(http_request: Request, sync_request: SyncRequest) -> SyncResponse:
     return SyncResponse(
         pending_grants=[PendingGrant(id=row["id"], seconds=row["seconds"]) for row in pending],
         settings_change=change_to_send,
+        make_admin=make_admin,
     )
 
 
@@ -800,6 +827,38 @@ async def new_api_token(request: Request) -> HTMLResponse:
     finally:
         connection.close()
     return render_parent_page(request, parent, new_api_token=(child["id"], token))
+
+
+@app.get("/forgot-admin-password")
+def forgot_admin_password(request: Request) -> HTMLResponse:
+    """For a parent who forgot the administrator password of the child's
+    computer: a button per child, and what to do once it has worked. No page
+    links here, only the instructions: most parents never need it."""
+    parent = current_parent(request)
+    connection = db.connect()
+    children = children_in_family(connection, parent.family_id, datetime.now(timezone.utc))
+    connection.close()
+    return templates.TemplateResponse(
+        request, "forgot_admin_password.html", {"parent": parent, "children": children}
+    )
+
+
+@app.post("/children/make-admin")
+async def ask_to_make_admin(request: Request) -> RedirectResponse:
+    """The button of that page: at its next sync the monitor makes the child an
+    administrator again, as before the install, and the parent sets a new
+    password from there."""
+    parent = current_parent(request)
+    form = await request.form()
+    connection = db.connect()
+    try:
+        child = require_child_in_family(connection, int(form.get("child_id", 0)), parent.family_id)
+        with connection:
+            connection.execute("UPDATE children SET make_admin = 'wanted' WHERE id = ?", (child["id"],))
+        log.info(f"child {child['id']} is to be an administrator, asked by parent {parent.id}")
+    finally:
+        connection.close()
+    return RedirectResponse("/forgot-admin-password", status_code=303)
 
 
 @app.post("/children/delete")

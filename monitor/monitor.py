@@ -360,6 +360,7 @@ def sync_with_server(data, datafile, now, settings, child: str) -> dict:
         settings=settings,
         settings_change_outcome=remote_sync.load_settings_change_outcome(outcome_file),
         event_log=remote_sync.load_unsent_events(unsent_events_file),
+        child_is_admin=os_tooling.is_administrator(child),
     )
     applied_grant_ids = remote_sync.load_applied_grant_ids(applied_grants_file)
     try:
@@ -391,7 +392,16 @@ def sync_with_server(data, datafile, now, settings, child: str) -> dict:
         log_event(data, f"{flag}server settings {verdict} {change.settings} {now_str}", datafile)
         remote_sync.save_settings_change_outcome(change.id, taken, outcome_file)
         settings = in_force
-    if answer.pending_grants or change is not None:
+    if answer.make_admin:
+        # a parent forgot the administrator password; flagged in the server's journal when it fails
+        try:
+            os_tooling.make_administrator(child)
+            log_event(data, f"made an administrator {now_str}", datafile)
+            # the new rights come with the next sign-in, and nothing else on the computer says so
+            os_tooling.notify(f"{child} is an administrator. Sign out and sign in again.", child)
+        except Exception as error:  # whatever it is, the tick goes on
+            log_event(data, f"warning: not made an administrator: {error} {now_str}", datafile)
+    if answer.pending_grants or change is not None or answer.make_admin:
         save_data(data, datafile)
     if answer.pending_grants or applied_grant_ids:
         remote_sync.save_applied_grant_ids(

@@ -2,12 +2,6 @@
 
 ## Next
 
-* monitor: lock the account instead of shutting down. When the time is up or
-  the night begins, disable the child's account and log them off; a grant, the
-  day or midnight enables it again, so a restart gains nothing. The monitor
-  syncs for a child it logged off, the startup enables an account allowed again,
-  the uninstall enables it. First on the VM: Home, and a child with a Microsoft
-  account. Unlike today, a monitor that breaks leaves the child locked out.
 * monitor and installer: close Safe Mode, where the scheduled task does not run,
   by `reagentc /disable` at each start, restored by the uninstall.
 * monitor: drop the rule that the window is at least an hour, in
@@ -58,11 +52,6 @@
   reports and waits for tomorrow; unpacking afresh would bring the scanner back.
 * installer: at the end, one sync by the bundled Python, with an error if it
   fails, for example a firewall blocking python.exe.
-* installer and server: never create a "parent" account -- if the PC has
-  another account, offer to make it the administrator and the child a standard
-  user; if the child's is the only account, leave it administrator and keep a
-  strong warning, on the setup and (reported through the sync) on the
-  dashboard, that the child can then switch the limits off.
 * server and monitor: a "No night today" button on the dashboard, sent through
   the sync like a grant and pinned to the parent's date, so one delivered after
   midnight expires. Monitor release and server deploy go together.

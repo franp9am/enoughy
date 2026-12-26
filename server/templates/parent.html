@@ -14,7 +14,7 @@
     background: #fff; color: #444; font-size: .85rem; font-family: inherit;
   }
   .setup button:hover { background: #f2f2f2; border-color: #999; color: #1a1a1a; }
-  .setup.api { margin-top: 1.4rem; }
+  .setup.api, .setup.admin { margin-top: 1.4rem; }
   .setup.api code { display: block; margin: .2rem 0 .4rem; font-size: .85rem; letter-spacing: 0; }
   .setup.api a { margin-left: .4rem; }
   .remove { margin: .4rem 0 0; font-size: .85rem; text-align: right; }
@@ -100,6 +100,12 @@
       to add extra time for {{ child.name }} from a program.
       {% endif %}
     </div>
+    {% if child.is_admin %}
+    <div class="setup admin">
+      &#9888;&#65039; {{ child.name }} is an administrator of the computer and can switch the limits off.
+      <p>Recommended: make {{ child.name }} a standard user.</p>
+    </div>
+    {% endif %}
     <form class="remove" method="post" action="{{ url_for('delete_child') }}"
           {# the name stays out of the script: an apostrophe in it would end the string and skip the question #}
           data-question="Remove {{ child.name }} and their usage history from the server?&#10;&#10;On {{ child.name }}'s computer the limits stay until Enoughy is uninstalled there."

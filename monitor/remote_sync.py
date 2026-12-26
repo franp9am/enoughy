@@ -31,6 +31,8 @@ class DailyStatus:
     settings_change_outcome: Optional[dict] = None
     # event log entries and crashes the server has not had yet, for its journal
     event_log: List[str] = field(default_factory=list)
+    # whether the child's account is a Windows administrator; None where the system does not say
+    child_is_admin: Optional[bool] = None
 
 
 @dataclass
@@ -49,6 +51,8 @@ class SettingsChange:
 class SyncAnswer:
     pending_grants: List[Grant]
     settings_change: Optional[SettingsChange]
+    # a parent forgot the administrator password: the child goes back into Administrators
+    make_admin: bool = False
 
 
 def load_server_url(server_url_file: Path) -> str:
@@ -142,4 +146,5 @@ def send_status(
             if isinstance(change, dict)
             else None
         ),
+        make_admin=answer.get("make_admin") is True,  # absent from a server older than it
     )

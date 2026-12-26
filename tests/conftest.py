@@ -1,8 +1,16 @@
 """Fixtures shared by more than one test file."""
 import pytest
 
+import os_tooling
 import remote_sync
 from remote_sync import SyncAnswer
+
+
+@pytest.fixture(autouse=True)
+def windows_is_not_asked_about_accounts(monkeypatch):
+    """No test asks the real Windows about the accounts of the tests: nothing
+    is known of any account unless a test says so."""
+    monkeypatch.setattr(os_tooling, "is_administrator", lambda user: None)
 
 
 class FakeSync:
@@ -33,6 +41,7 @@ class FakeSync:
         return SyncAnswer(
             pending_grants=[g for g in self.answer.pending_grants if g.id not in self.acked_ids],
             settings_change=self.answer.settings_change,
+            make_admin=self.answer.make_admin,
         )
 
 

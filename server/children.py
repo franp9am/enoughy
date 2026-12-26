@@ -20,11 +20,15 @@ SETUP_CODE_LIFETIME = timedelta(hours=24)
 def children_in_family(connection: sqlite3.Connection, family_id: int, now: datetime) -> list[dict]:
     """Each child with its setup code and the UTC time the code is good
     until, both None once it has served or is past its lifetime; and whether
-    its machine has reported at least once."""
+    its machine has reported at least once. `is_admin` is what its last report
+    said, None when it did not say; `make_admin` is where a parent's "Forgot
+    administrator password" stands."""
     lifetime_ago = (now - SETUP_CODE_LIFETIME).isoformat(timespec="seconds")
     rows = connection.execute(
-        """SELECT children.id, name, code, created_at,
-                  EXISTS (SELECT 1 FROM status WHERE status.child_id = children.id) AS synced
+        """SELECT children.id, name, code, created_at, make_admin,
+                  EXISTS (SELECT 1 FROM status WHERE status.child_id = children.id) AS synced,
+                  (SELECT child_is_admin FROM status WHERE status.child_id = children.id
+                   ORDER BY date DESC LIMIT 1) AS is_admin
            FROM children
            LEFT JOIN setup_codes ON child_id = children.id AND created_at > :lifetime_ago
            WHERE family_id = :family_id ORDER BY children.id""",
@@ -38,6 +42,8 @@ def children_in_family(connection: sqlite3.Connection, family_id: int, now: date
             "good_until": row["code"]
             and (datetime.fromisoformat(row["created_at"]) + SETUP_CODE_LIFETIME).isoformat(),
             "synced": row["synced"],
+            "is_admin": row["is_admin"],
+            "make_admin": row["make_admin"],
         }
         for row in rows
     ]

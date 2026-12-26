@@ -1,5 +1,5 @@
 """Windows: the session API for who is at the screen, a message box, shutdown.exe,
-PowerShell for a download."""
+PowerShell for a download, the account API for the Administrators group."""
 import ctypes
 import os
 import subprocess
@@ -18,8 +18,14 @@ WAIT_FOR_CLICK = False
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 DOWNLOAD_TIMEOUT_SECONDS = 120  # for the whole of it; the launcher waits meanwhile
 MAX_DOWNLOAD_ERROR_CHARS = 300  # of what PowerShell said of a download that failed
+ADMINISTRATORS_SID = "S-1-5-32-544"  # the group by its SID: its name is localized
+EVERY_ENTRY = wintypes.DWORD(-1)  # MAX_PREFERRED_LENGTH: a list as long as it is
+NAME_CHARS = 256  # no group's name is longer
 # None off windows, so importing this module never breaks tests of the pure logic
 _wtsapi32 = ctypes.WinDLL("wtsapi32", use_last_error=True) if hasattr(ctypes, "WinDLL") else None
+_advapi32 = ctypes.WinDLL("advapi32", use_last_error=True) if hasattr(ctypes, "WinDLL") else None
+_netapi32 = ctypes.WinDLL("netapi32") if hasattr(ctypes, "WinDLL") else None
+_kernel32 = ctypes.WinDLL("kernel32") if hasattr(ctypes, "WinDLL") else None
 
 
 class SessionEntry(ctypes.Structure):
@@ -162,6 +168,58 @@ def download(url: str, target: Path) -> None:
         said = " ".join((getattr(error, "stderr", None) or b"").decode("oem", errors="replace").split())
         said = said.split(" At line:")[0][:MAX_DOWNLOAD_ERROR_CHARS]
         raise ConnectionError(f"no {url}: {said or type(error).__name__}") from error
+
+
+class NameEntry(ctypes.Structure):
+    """One name: a group an account is in, or an account to put into a group."""
+    _fields_ = [("name", wintypes.LPWSTR)]
+
+
+def _administrators() -> str:
+    """What this Windows calls the Administrators group: "Administratoren" on
+    a German one. `byref` is where Windows writes an answer, None is this computer."""
+    # the SID as text into the form Windows works with, in memory that Windows hands out
+    sid = ctypes.c_void_p()
+    if not _advapi32.ConvertStringSidToSidW(ADMINISTRATORS_SID, ctypes.byref(sid)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    # the name that goes with that SID; the domain and the kind come with it, unasked
+    name, domain = ctypes.create_unicode_buffer(NAME_CHARS), ctypes.create_unicode_buffer(NAME_CHARS)
+    name_size, domain_size, kind = wintypes.DWORD(NAME_CHARS), wintypes.DWORD(NAME_CHARS), wintypes.DWORD()
+    found = _advapi32.LookupAccountSidW(None, sid, name, ctypes.byref(name_size),
+                                        domain, ctypes.byref(domain_size), ctypes.byref(kind))
+    error = ctypes.get_last_error()
+    _kernel32.LocalFree(sid)  # the memory goes back to Windows
+    if not found:
+        raise ctypes.WinError(error)
+    return name.value
+
+
+def is_administrator(user: str) -> Optional[bool]:
+    """Whether the account is in the Administrators group; None when Windows
+    will not say. Whatever goes wrong here is no answer and never an error:
+    the monitor asks at every sync, before it counts the time."""
+    try:
+        groups, read, total = ctypes.POINTER(NameEntry)(), wintypes.DWORD(), wintypes.DWORD()
+        administrators = _administrators().lower()
+        # the groups the account is in, as a list Windows makes: `read` says how many
+        if _netapi32.NetUserGetLocalGroups(None, user, 0, 0, ctypes.byref(groups), EVERY_ENTRY,
+                                           ctypes.byref(read), ctypes.byref(total)) != 0:
+            return None
+        try:
+            return any(groups[at].name.lower() == administrators for at in range(read.value))
+        finally:
+            _netapi32.NetApiBufferFree(groups)  # the list goes back to Windows
+    except Exception:
+        return None
+
+
+def make_administrator(user: str) -> None:
+    """Into the Administrators group, where the account was before the install
+    took it out. OSError with Windows' reason and its number when it does not go."""
+    # 3: the member is given by its name; 1: one member. The answer is 0, or the number of an error.
+    status = _netapi32.NetLocalGroupAddMembers(None, _administrators(), 3, ctypes.byref(NameEntry(user)), 1)
+    if status != 0:
+        raise OSError(f"{ctypes.FormatError(status).strip()} ({status})")
 
 
 # --- legacy ---

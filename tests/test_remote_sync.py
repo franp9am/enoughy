@@ -91,6 +91,7 @@ def test_the_body_carries_every_field_of_the_status(server):
     assert sent["utc_offset_minutes"] == 120
     assert sent["settings"] == SETTINGS
     assert sent["settings_change_outcome"] is None
+    assert sent["child_is_admin"] is None  # not told unless the monitor found out
 
 
 def test_the_child_token_goes_in_the_bearer_header_not_the_body(server):
@@ -148,6 +149,14 @@ def test_a_missing_or_odd_settings_change_is_none(server):
     assert send(server).settings_change is None
     server.reply = {"pending_grants": [], "settings_change": "soon"}
     assert send(server).settings_change is None
+
+
+def test_make_admin_is_taken_only_as_a_plain_true(server):
+    assert send(server).make_admin is False  # an older server does not send it
+    server.reply = {"pending_grants": [], "make_admin": True}
+    assert send(server).make_admin is True
+    server.reply = {"pending_grants": [], "make_admin": "yes"}
+    assert send(server).make_admin is False
 
 
 def test_a_server_that_fails_raises_to_the_caller(server):

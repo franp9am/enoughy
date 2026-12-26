@@ -5,6 +5,7 @@ SyncAnswer or raises."""
 import datetime
 import json
 import time
+import types
 
 import pytest
 
@@ -293,6 +294,60 @@ def test_a_grant_starts_the_count_of_shutdowns_again(files, sync, notifications)
     _, data = run(files, data={**day_data(), "shutdown_attempts": 2})
     assert data["shutdown_attempts"] == 0
     assert saved(files["datafile"])["shutdown_attempts"] == 0
+
+
+# --- the administrator -----------------------------------------------------
+
+
+@pytest.fixture
+def windows(monkeypatch):
+    """What Windows says of the child's account, and what it was asked to do."""
+    fake = types.SimpleNamespace(is_admin=False, made=[], error=None)
+
+    def is_administrator(user):
+        return fake.is_admin
+
+    def make_administrator(user):
+        if fake.error is not None:
+            raise fake.error
+        fake.made.append(user)
+        fake.is_admin = True
+
+    monkeypatch.setattr(os_tooling, "is_administrator", is_administrator)
+    monkeypatch.setattr(os_tooling, "make_administrator", make_administrator)
+    return fake
+
+
+def test_the_report_says_whether_the_child_is_an_administrator(files, sync, windows):
+    run(files)
+    assert sync.status.child_is_admin is False
+    windows.is_admin = True
+    run(files)
+    assert sync.status.child_is_admin is True
+
+
+def test_told_by_the_server_the_monitor_makes_the_child_an_administrator_and_reports_it(files, sync, windows, notifications):
+    run(files)
+    sync.answer = SyncAnswer(pending_grants=[], settings_change=None, make_admin=True)
+    _, data = run(files)
+    assert windows.made == [KID]
+    assert notifications == [(f"{KID} is an administrator. Sign out and sign in again.", KID)]
+    assert data["event_log"] == ["made an administrator 2026-09-14 08:00:00"]
+    assert saved(files["datafile"])["event_log"] == data["event_log"]
+    sync.answer = SyncAnswer(pending_grants=[], settings_change=None)
+    run(files)
+    assert sync.status.child_is_admin is True
+
+
+def test_an_administrator_windows_does_not_make_is_a_warning_with_its_reason(files, sync, windows, notifications):
+    windows.error = OSError("Access is denied.")
+    sync.answer = SyncAnswer(pending_grants=[], settings_change=None, make_admin=True)
+    _, data = run(files)
+    assert data["event_log"] == ["warning: not made an administrator: Access is denied. 2026-09-14 08:00:00"]
+    assert notifications == []
+    sync.answer = SyncAnswer(pending_grants=[], settings_change=None)
+    run(files)
+    assert sync.status.child_is_admin is False
 
 
 # --- settings --------------------------------------------------------------
