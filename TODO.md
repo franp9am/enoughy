@@ -52,8 +52,17 @@
   keeps it safe. The server fetches each release from GitHub and checks its
   signature before serving it. The manual's sentence on updates in offline mode
   changes with it, and there the root certificate is not proven by a sync.
+* monitor: if the reports show the update failing after the download, the zip
+  and what was unpacked are kept and the next run checks the zip's signature,
+  compares the unpacked files with it and renames again, a few times before it
+  reports and waits for tomorrow; unpacking afresh would bring the scanner back.
 * installer: at the end, one sync by the bundled Python, with an error if it
   fails, for example a firewall blocking python.exe.
+* installer and server: never create a "parent" account -- if the PC has
+  another account, offer to make it the administrator and the child a standard
+  user; if the child's is the only account, leave it administrator and keep a
+  strong warning, on the setup and (reported through the sync) on the
+  dashboard, that the child can then switch the limits off.
 * server and monitor: a "No night today" button on the dashboard, sent through
   the sync like a grant and pinned to the parent's date, so one delivered after
   midnight expires. Monitor release and server deploy go together.

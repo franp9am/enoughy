@@ -61,6 +61,13 @@
     background: #1a1a1a; color: #fff; font-size: .95rem; font-family: inherit;
   }
   .settings-form button:active { transform: translateY(1px); }
+  dialog { width: 22rem; max-width: calc(100vw - 2rem); padding: 1.25rem; border: 1px solid #ddd; border-radius: 10px; }
+  dialog::backdrop { background: rgba(0, 0, 0, .3); }
+  dialog p { margin: 0; font-size: .9rem; line-height: 1.5; color: #333; }
+  dialog .buttons { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
+  dialog .buttons button { padding: .5rem 1rem; border-radius: 6px; border: 1px solid #1a1a1a;
+    background: #fff; color: #1a1a1a; cursor: pointer; font-size: .9rem; font-family: inherit; }
+  dialog .buttons .primary { background: #1a1a1a; color: #fff; }
 </style>
 {% endblock %}
 {% block content %}
@@ -135,7 +142,7 @@
               <tr>{% for row in f.rows %}<td><input name="limit_{{ row.weekday }}" value="{{ row.minutes }}"
                  type="number" min="0" step="1"></td>{% endfor %}</tr>
             </table>
-            <p class="muted">Minutes a day; blank is the limit above.</p>
+            <p class="muted"><strong>Minutes</strong> a day; blank is the limit above.</p>
           </details>
 
           {% elif f.widget == "hours exceptions" %}
@@ -172,6 +179,13 @@
         {% endif %}
       </div>
     </div>
+<dialog id="confirm-limit">
+  <p></p>
+  <div class="buttons">
+    <button type="button" class="primary" onclick="this.closest('dialog').close('change')">Change it</button>
+    <button type="button" onclick="this.closest('dialog').close('keep')">Keep it</button>
+  </div>
+</dialog>
 {% endblock %}
 {% block script %}
 <script>
@@ -206,6 +220,25 @@
   document.querySelectorAll("input[data-after]").forEach(nightBox => {
     nightBox.oninput = nightBox.form[nightBox.dataset.after].oninput = () => checkWindow(nightBox);
     checkWindow(nightBox);
+  });
+  // a daily limit under 20 minutes is almost always hours typed as minutes (4 meaning 4h)
+  const limitForm = document.querySelector(".settings-form");
+  const limitDialog = document.getElementById("confirm-limit");
+  limitForm?.addEventListener("submit", event => {
+    if (limitForm.dataset.confirmed) return;  // already approved in the dialog
+    const boxes = [...limitForm.querySelectorAll('input[name="DAILY_LIMIT_SECONDS"], input[name^="limit_"]')];
+    const box = boxes.find(b => /^\d+$/.test(b.value.trim()) && +b.value > 0 && +b.value < 20);
+    if (!box) return;
+    event.preventDefault();
+    const n = +box.value;
+    limitDialog.querySelector("p").textContent =
+      `A daily limit of ${n} minutes is very short. Did you mean ${n} hours (${n * 60} minutes)?`;
+    limitDialog.returnValue = "";
+    limitDialog.onclose = () => {
+      if (limitDialog.returnValue === "keep") { limitForm.dataset.confirmed = "1"; limitForm.requestSubmit(); }
+      else box.focus();
+    };
+    limitDialog.showModal();
   });
 </script>
 {% endblock %}
