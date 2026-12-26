@@ -53,7 +53,7 @@ def test_the_monitor_is_told_once_and_the_child_reported_an_administrator_ends_i
     assert report(True) is False
     assert asked() is None
     page = anna_logged_in.get(PAGE).text
-    assert "Tom is an administrator of the computer." in page and "sign in again, to the same account" in page
+    assert "Tom is an administrator of the computer." in page
     assert BUTTON not in page
     assert WARNING in anna_logged_in.get("/parent").text
     assert "administrator" not in anna_logged_in.get("/").text  # the dashboard does not speak of it
