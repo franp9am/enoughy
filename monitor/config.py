@@ -27,7 +27,9 @@ SYNC_TIMEOUT_SECONDS = 5  # a slow server must not stall the check loop
 CHECK_INTERVAL_SECONDS = 30
 # The grace period once the time is up or the night has begun: for the first
 # shutdown since an ordinary tick, a grant, a code, a settings change or
-# midnight, for the second, and for every one after that.
+# midnight, for the second, and for every one after that. The last is only
+# for a server slow to reach: once it has answered without more time or a
+# later night, one GRACE_CHECK_SECONDS is left.
 SHUTDOWN_DELAYS_SECONDS = (180, 60, 40)
 GRACE_CHECK_SECONDS = 10  # how often that grace period looks for extra time
 NIGHT_WARNING_SECONDS = 5 * 60  # the child is told this long before the night

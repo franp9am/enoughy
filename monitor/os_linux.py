@@ -118,14 +118,14 @@ def user_logged_in(user: str) -> bool:
     return bool(sessions)
 
 
-def another_user_at_screen(user: str) -> Optional[str]:
-    """The name of somebody other than that user at an unlocked screen, or
-    None. Here the mark is believed, since the child cannot set another's:
+def someone_else_at_screen(users: list) -> Optional[str]:
+    """The name of somebody who is none of those users at an unlocked screen,
+    or None. Here the mark is believed, since a child cannot set another's:
     switching to a parent's locked screen must not call the shutdown off. Nor
     must a parent looking in over ssh, whose session is not the screen."""
     try:
         others = [s.get("Name") for s in _sessions()
-                  if _in_front(s) and s.get("Name") != user
+                  if _in_front(s) and s.get("Name") not in users
                   and s.get("LockedHint") != "yes" and s.get("Remote") != "yes"]
     except OSError:
         return None

@@ -1,4 +1,4 @@
-"""What startup and one tick do on the child's machine, told as short
+"""What one tick does on the child's machine, told as short
 scenarios with a clock. The machine itself (who is logged in, the message
 on screen, the shutdown) is recorded instead of done, and every file the
 monitor touches lives in a temp dir. Offline unless a test goes online."""
@@ -6,8 +6,6 @@ import datetime
 import hashlib
 import hmac
 import random
-import time
-import types
 
 import pytest
 
@@ -16,6 +14,7 @@ import os_tooling
 import remote_sync
 from config import (
     CHECK_INTERVAL_SECONDS,
+    GRACE_CHECK_SECONDS,
     SHUTDOWN_DELAYS_SECONDS,
     SIGNATURE_CHARS,
 )
@@ -33,9 +32,11 @@ SETTINGS = {  # what the settings file holds in every scenario, whatever the def
     "ALLOWED_HOURS_OVERRIDES": {},
 }
 KID = "kid"
+SISTER = "sis"  # a second child of the machine, in the scenarios that have one
 SECRET = b"\x01\x02\x03\x04"
 TODAY = datetime.date(2026, 9, 14)  # Monday
 TOMORROW = TODAY + datetime.timedelta(days=1)
+A_CHECK_LATER = datetime.timedelta(seconds=GRACE_CHECK_SECONDS)  # the next tick while a shutdown counts down
 
 
 def at(hour, minute=0, date=TODAY):
@@ -47,8 +48,8 @@ class Machine:
 
     def __init__(self):
         self.logged_in = True
-        self.other_at_screen = None  # who else sits at the unlocked screen
-        self.clock = at(12)  # the real clock; a tick sets it to its `now`, a test moves it on
+        self.other_at_screen = None  # who sits at the unlocked screen and is no child
+        self.deadline = None  # when the ordered shutdown comes; a test sets None for a restart
         self.notifications = []  # what the child saw on screen
         self.announced = []  # the delay the child was told with every shutdown
         self.shutdowns = []  # the delay of every shutdown ordered, "called off" for an abort
@@ -58,7 +59,7 @@ class Machine:
 def machine(monkeypatch):
     m = Machine()
     monkeypatch.setattr(os_tooling, "user_logged_in", lambda user: m.logged_in)
-    monkeypatch.setattr(os_tooling, "another_user_at_screen", lambda user: m.other_at_screen)
+    monkeypatch.setattr(os_tooling, "someone_else_at_screen", lambda users: m.other_at_screen)
     monkeypatch.setattr(os_tooling, "notify", lambda message, user: m.notifications.append(message))
 
     def notify_shutdown(message, delay, user):
@@ -68,22 +69,14 @@ def machine(monkeypatch):
     monkeypatch.setattr(os_tooling, "notify_shutdown", notify_shutdown)
     monkeypatch.setattr(os_tooling, "order_shutdown", lambda delay: m.shutdowns.append(delay))
     monkeypatch.setattr(os_tooling, "abort_shutdown", lambda: m.shutdowns.append("called off"))
-    monkeypatch.setattr(time, "sleep", lambda seconds: None)  # the grace period passes at once
     real_tick = monitor.tick
 
-    def tick_on_the_clock(now, child, secret):
-        m.clock = now
-        real_tick(now, child, secret)
+    def round_of_the_loop(now, child, secret):
+        """What the main loop does for a child, the deadline kept as it keeps it."""
+        m.deadline = monitor.call_off_stale_shutdown(m.deadline, now, [child])
+        m.deadline = real_tick(now, child, secret, m.deadline)
 
-    monkeypatch.setattr(monitor, "tick", tick_on_the_clock)
-
-    class Clock(datetime.datetime):
-        @classmethod
-        def now(cls, tz=None):
-            return m.clock
-
-    monkeypatch.setattr(monitor, "datetime", types.SimpleNamespace(
-        datetime=Clock, date=datetime.date, timedelta=datetime.timedelta))
+    monkeypatch.setattr(monitor, "tick", round_of_the_loop)
     return m
 
 
@@ -132,6 +125,11 @@ def today_data(files) -> dict:
     return day_data(files, TODAY)
 
 
+def journal(files) -> list:
+    """The lines waiting for the server's journal."""
+    return remote_sync.load_unsent_events(files["data_dir"] / "events_unsent.json")
+
+
 def remaining_shown(files):
     """What the widget would display: seconds, or "night"."""
     text = files["remaining"].read_text(encoding="utf-8")
@@ -151,6 +149,17 @@ def no_night_code(date="2026-09-14", secret=SECRET) -> str:
 
 def tick(now):
     monitor.tick(now, KID, SECRET)
+
+
+def sister_takes_the_screen(files, monkeypatch, spent):
+    """The second child switches to her own account, the first one's stays open behind it."""
+    data_dir = files["data_dir"].parent / SISTER
+    data_dir.mkdir()
+    write_settings_file(SETTINGS, data_dir / "settings.json")
+    data = monitor.load_data("never-there.json")  # the defaults
+    data.update(time_spent_sec=spent)
+    monitor.save_data(data, data_dir / f"{TODAY.isoformat()}.json")
+    monkeypatch.setattr(os_tooling, "user_logged_in", lambda user: user == SISTER)
 
 
 # --- ticks -----------------------------------------------------------------
@@ -180,13 +189,13 @@ def test_time_up_orders_the_shutdown(machine, files):
 
     tick(at(8, 0))  # this tick's own minute uses up the hour
 
-    # in the same tick, not one later; the undelayed one ends the grace period
-    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, 0]
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS]  # in the same tick, not one later
+    assert machine.deadline == at(8, 0) + datetime.timedelta(seconds=SHUTDOWN_DELAY_SECONDS)
     assert machine.notifications == ["0 min ⏳"]
     assert remaining_shown(files) == 0
     data = today_data(files)
     assert data["time_spent_sec"] == HOUR
-    assert data["event_log"] == ["time up, attempt 1 2026-09-14 08:00:00", "shutdown 2026-09-14 08:00:00"]
+    assert data["event_log"] == ["time up, attempt 1 2026-09-14 08:00:00"]
 
 
 def test_night_time_orders_the_shutdown(machine, files):
@@ -194,7 +203,7 @@ def test_night_time_orders_the_shutdown(machine, files):
 
     tick(at(NIGHT_HOUR))
 
-    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, 0]
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS]
     assert machine.notifications == ["Night time ⏾"]
     assert remaining_shown(files) == "night"
     assert today_data(files)["time_spent_sec"] == 600
@@ -204,14 +213,14 @@ def test_each_shutdown_of_a_day_gets_a_shorter_grace_period_down_to_the_last(mac
     write_day(files, spent=HOUR)
 
     tick(at(8, 0))
-    tick(at(8, 5))  # the child switched the machine on again
-    tick(at(8, 10))  # and again
-    tick(at(8, 15))  # and again
+    for minute in (5, 10, 15):
+        machine.deadline = None  # the child switched the machine on again
+        tick(at(8, minute))
 
     first, second, later = SHUTDOWN_DELAYS_SECONDS
-    assert machine.shutdowns == [first, 0, second, 0, later, 0, later, 0]
+    assert machine.shutdowns == [first, second, later, later]
     assert machine.announced == [first, second, later, later]
-    assert today_data(files)["event_log"][-2] == "time up, attempt 4 2026-09-14 08:15:00"
+    assert today_data(files)["event_log"][-1] == "time up, attempt 4 2026-09-14 08:15:00"
 
 
 def test_an_ordinary_tick_starts_the_count_of_shutdowns_again(machine, files):
@@ -219,15 +228,16 @@ def test_an_ordinary_tick_starts_the_count_of_shutdowns_again(machine, files):
     first delay, not the one after the morning's attempts."""
     write_day(files, spent=HOUR - 2 * CHECK_INTERVAL_SECONDS)
 
-    tick(at(5, 0))
-    tick(at(5, 10))
-    tick(at(5, 20))  # the child switched the machine on again and again
+    for minute in (0, 10, 20):
+        machine.deadline = None  # the child switched the machine on, again and again
+        tick(at(5, minute))
+    machine.deadline = None
     tick(at(7, 0))  # the day, with one tick left
     assert today_data(files)["shutdown_attempts"] == 0
     tick(at(7, 0) + datetime.timedelta(seconds=CHECK_INTERVAL_SECONDS))  # it is used up
 
     first, second, later = SHUTDOWN_DELAYS_SECONDS
-    assert machine.shutdowns == [first, 0, second, 0, later, 0, first, 0]
+    assert machine.shutdowns == [first, second, later, first]
     assert [e for e in today_data(files)["event_log"] if "attempt" in e] == [
         "Night time, attempt 1 2026-09-14 05:00:00",
         "Night time, attempt 2 2026-09-14 05:10:00",
@@ -242,8 +252,36 @@ def test_a_code_starts_the_count_of_shutdowns_again(machine, files):
 
     tick(at(8, 0))
 
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS]
+    assert today_data(files)["shutdown_attempts"] == 1
+
+
+def test_a_machine_still_up_after_the_countdown_gets_the_undelayed_shutdown(machine, files):
+    """The child called the countdown off with `shutdown /a`, or closed the lid
+    in it and opened it the same day, the time still up."""
+    write_day(files, spent=HOUR)
+    end = at(8, 0) + datetime.timedelta(seconds=SHUTDOWN_DELAY_SECONDS)
+
+    tick(at(8, 0))
+    tick(end - A_CHECK_LATER)
+    tick(end)  # the machine may be going down at this moment
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS]
+    tick(end + A_CHECK_LATER)
+
     assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, 0]
     assert today_data(files)["shutdown_attempts"] == 1
+
+
+def test_the_last_check_of_a_countdown_logs_the_shutdown(machine, files):
+    write_day(files, spent=HOUR)
+
+    for seconds in range(0, SHUTDOWN_DELAY_SECONDS, GRACE_CHECK_SECONDS):
+        tick(at(8, 0) + datetime.timedelta(seconds=seconds))
+
+    assert today_data(files)["event_log"] == [
+        "time up, attempt 1 2026-09-14 08:00:00",
+        "shutdown 2026-09-14 08:02:50",
+    ]
 
 
 def test_a_last_order_that_windows_will_not_start_is_not_a_crash(machine, files, monkeypatch):
@@ -257,6 +295,7 @@ def test_a_last_order_that_windows_will_not_start_is_not_a_crash(machine, files,
     monkeypatch.setattr(os_tooling, "order_shutdown", order)
 
     tick(at(8, 0))
+    tick(at(8, 4))
 
     assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, 0]
 
@@ -346,45 +385,89 @@ def test_a_redeem_code_saves_a_machine_whose_time_is_up(machine, files):
     assert today_data(files)["time_spent_sec"] == HOUR + CHECK_INTERVAL_SECONDS
 
 
-def test_a_redeem_code_in_the_grace_period_calls_the_shutdown_off(machine, files, monkeypatch):
+def test_a_redeem_code_in_the_grace_period_calls_the_shutdown_off(machine, files):
     write_day(files, spent=HOUR - CHECK_INTERVAL_SECONDS)
-    code = redeem_code(10)
-    monkeypatch.setattr(time, "sleep", lambda seconds: files["redeem"].write_text(code, encoding="utf-8"))
 
     tick(at(8, 0))
+    files["redeem"].write_text(redeem_code(10), encoding="utf-8")
+    tick(at(8, 0) + A_CHECK_LATER)
 
     assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, "called off"]
+    assert machine.deadline is None
     assert machine.notifications == ["0 min ⏳", "+10 min ⏳"]
-    assert remaining_shown(files) == 600
+    assert remaining_shown(files) == 600  # the countdown was free, and so is the tick that called it off
     assert today_data(files)["event_log"] == [
         "time up, attempt 1 2026-09-14 08:00:00",
-        "redeem code 600 2026-09-14 08:00:00",
-        "shutdown called off 2026-09-14 08:00:00",
+        "redeem code 600 2026-09-14 08:00:10",
+        "shutdown called off 2026-09-14 08:00:10",
     ]
+    tick(at(8, 0) + A_CHECK_LATER + datetime.timedelta(seconds=CHECK_INTERVAL_SECONDS))
+    assert remaining_shown(files) == 600 - CHECK_INTERVAL_SECONDS  # the time since the call-off, exactly
 
 
-def test_another_user_at_the_screen_in_the_grace_period_calls_the_shutdown_off(machine, files, monkeypatch):
-    """The child logged off and a parent logged in: the machine is theirs now.
-    A locked screen or the login screen is nobody, and the shutdown goes on."""
+def test_somebody_who_is_no_child_at_the_screen_calls_the_shutdown_off(machine, files):
+    """The child logged off and a parent logged in: the machine is theirs now."""
     write_day(files, spent=HOUR - CHECK_INTERVAL_SECONDS)
-    monkeypatch.setattr(time, "sleep", lambda seconds: setattr(machine, "other_at_screen", "mum"))
 
     tick(at(8, 0))
+    machine.logged_in = False
+    machine.other_at_screen = "mum"
+    tick(at(8, 0) + A_CHECK_LATER)
 
     assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, "called off"]
+    assert machine.deadline is None
     assert machine.notifications == ["0 min ⏳"]
-    assert today_data(files)["event_log"] == [
-        "time up, attempt 1 2026-09-14 08:00:00",
-        "shutdown called off, mum at screen 2026-09-14 08:00:00",
-    ]
     assert today_data(files)["shutdown_attempts"] == 1  # counted when ordered
+    assert journal(files)[-1] == "shutdown called off, mum at screen 2026-09-14 08:00:10"
+
+
+def test_a_locked_screen_calls_nothing_off(machine, files):
+    """A locked screen or the login screen is nobody, and the shutdown goes on:
+    locking and unlocking must not be a way to a fresh countdown."""
+    write_day(files, spent=HOUR - CHECK_INTERVAL_SECONDS)
+
+    tick(at(8, 0))
+    machine.logged_in = False
+    tick(at(8, 0) + A_CHECK_LATER)
+    machine.logged_in = True
+    tick(at(8, 0) + 2 * A_CHECK_LATER)
+
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS]
+    assert machine.notifications == ["0 min ⏳"]
+    assert today_data(files)["shutdown_attempts"] == 1
+
+
+def test_a_sister_whose_time_is_up_too_does_not_call_the_shutdown_off(machine, files, monkeypatch):
+    """Two children without time who switch accounts to and fro: the countdown
+    is the machine's, and the second child gets no new one."""
+    write_day(files, spent=HOUR - CHECK_INTERVAL_SECONDS)
+
+    tick(at(8, 0))
+    sister_takes_the_screen(files, monkeypatch, spent=HOUR)
+    for child in (KID, SISTER):
+        monitor.tick(at(8, 0) + A_CHECK_LATER, child, SECRET)
+
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS]
+    assert machine.deadline == at(8, 0) + datetime.timedelta(seconds=SHUTDOWN_DELAY_SECONDS)
+    assert machine.notifications == ["0 min ⏳"]
+
+
+def test_a_sister_with_time_calls_the_shutdown_off(machine, files, monkeypatch):
+    write_day(files, spent=HOUR - CHECK_INTERVAL_SECONDS)
+
+    tick(at(8, 0))
+    sister_takes_the_screen(files, monkeypatch, spent=0)
+    for child in (KID, SISTER):
+        monitor.tick(at(8, 0) + A_CHECK_LATER, child, SECRET)
+
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, "called off"]
+    assert machine.deadline is None
 
 
 def test_a_machine_asleep_overnight_wakes_into_a_new_day_with_its_full_time(machine, files):
     """Asleep with time left and no shutdown pending: the first tick after the
     wake is an ordinary tick of the new day, with yesterday's leftover."""
     write_day(files, spent=HOUR // 2, last_tick="2026-09-14 20:00:00")
-    machine.clock = at(7, 0, TOMORROW)
 
     tick(at(7, 0, TOMORROW))
 
@@ -392,40 +475,45 @@ def test_a_machine_asleep_overnight_wakes_into_a_new_day_with_its_full_time(mach
     tomorrow = day_data(files, TOMORROW)
     assert tomorrow["carryover_sec"] == HOUR // 2
     assert tomorrow["time_spent_sec"] == CHECK_INTERVAL_SECONDS
+    assert tomorrow["event_log"] == ["carryover 1800 sec from previous day 2026-09-15 07:00:00"]
     assert remaining_shown(files) == HOUR + HOUR // 2 - CHECK_INTERVAL_SECONDS
 
 
-def test_a_machine_asleep_through_the_grace_period_wakes_into_a_new_day_and_is_not_shut_down(
-    machine, files, monkeypatch
-):
+def test_a_machine_asleep_through_the_grace_period_wakes_into_a_new_day_and_is_not_shut_down(machine, files):
     """The child closes the lid, or shuts down with fast startup on, while the
-    shutdown counts down; the morning power-on resumes the frozen period."""
+    shutdown counts down; the morning power-on resumes the frozen countdown."""
     write_day(files, spent=HOUR)
-    # the shutdown is ordered today; the first ten-second sleep of the countdown is the night
-    monkeypatch.setattr(time, "sleep", lambda seconds: setattr(machine, "clock", at(7, 0, TOMORROW)))
 
     tick(at(20, 0))
+    tick(at(7, 0, TOMORROW))  # the next tick is the morning's, and gives the new day its time
 
     assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, "called off"]
-    assert today_data(files)["event_log"] == [
-        "time up, attempt 1 2026-09-14 20:00:00",
-        "shutdown called off, new day 2026-09-15 07:00:00",
-    ]
-    tick(at(7, 1, TOMORROW))  # the next tick, which gives the new day its time
-    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, "called off"]
+    assert machine.deadline is None
+    assert today_data(files)["event_log"] == ["time up, attempt 1 2026-09-14 20:00:00"]
+    assert "shutdown called off, new day 2026-09-15 07:00:00" in journal(files)
     assert remaining_shown(files) == HOUR - CHECK_INTERVAL_SECONDS
 
 
-def test_a_machine_asleep_through_the_grace_period_wakes_after_the_night_and_is_not_shut_down(
-    machine, files, monkeypatch
-):
+def test_a_machine_asleep_through_the_grace_period_wakes_into_the_next_night_with_a_first_countdown(machine, files):
+    """Woken before six the next day: yesterday's countdown is over with its
+    day, and the new day's night gets its own, a first one, not the undelayed
+    shutdown of a machine that outlived its countdown."""
+    write_day(files, spent=600)
+
+    tick(at(NIGHT_HOUR, 30))
+    tick(at(5, 0, TOMORROW))
+
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, "called off", SHUTDOWN_DELAY_SECONDS]
+    assert day_data(files, TOMORROW)["shutdown_attempts"] == 1
+
+
+def test_a_machine_asleep_through_the_grace_period_wakes_after_the_night_and_is_not_shut_down(machine, files):
     """Switched on before six, put to sleep in the countdown, woken at eight:
     the night is over, the day is the same."""
     write_day(files, spent=600)
-    # the countdown's first ten-second sleep is the lid closed until eight
-    monkeypatch.setattr(time, "sleep", lambda seconds: setattr(machine, "clock", at(8, 0)))
 
     tick(at(5, 30))
+    tick(at(8, 0))
 
     assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, "called off"]
     assert today_data(files)["event_log"] == [
@@ -435,15 +523,17 @@ def test_a_machine_asleep_through_the_grace_period_wakes_after_the_night_and_is_
     assert remaining_shown(files) == HOUR - 600
 
 
-def test_a_redeem_code_too_small_for_the_debt_does_not_call_the_shutdown_off(machine, files, monkeypatch):
+def test_a_redeem_code_too_small_for_the_debt_does_not_call_the_shutdown_off(machine, files):
     write_day(files, spent=HOUR + 600)
-    code = redeem_code(5)
-    monkeypatch.setattr(time, "sleep", lambda seconds: files["redeem"].write_text(code, encoding="utf-8"))
 
     tick(at(8, 0))
+    files["redeem"].write_text(redeem_code(5), encoding="utf-8")
+    tick(at(8, 0) + A_CHECK_LATER)
 
-    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, 0]
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS]
     assert today_data(files)["granted_sec"] == 300
+    # the tick that ordered the shutdown is charged, the countdown is not
+    assert today_data(files)["time_spent_sec"] == HOUR + 600 + CHECK_INTERVAL_SECONDS
 
 
 def test_a_no_night_code_keeps_the_machine_up_at_night(machine, files):
@@ -479,14 +569,14 @@ def test_a_no_night_code_leaves_the_daily_limit_alone(machine, files):
 
     tick(at(NIGHT_HOUR))
 
-    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, 0]
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS]
     assert machine.notifications == ["No night ⏾ ❌", "0 min ⏳"]
 
 
 def test_a_no_night_code_is_good_on_its_date_only(machine, files):
     files["redeem"].write_text(no_night_code(date="2026-09-13"), encoding="utf-8")
     tick(at(NIGHT_HOUR))
-    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, 0]
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS]
     assert machine.notifications == ["Night time ⏾"]
 
 
@@ -494,39 +584,38 @@ def test_after_a_day_with_no_night_the_night_is_back_at_midnight(machine, files)
     files["redeem"].write_text(no_night_code(), encoding="utf-8")
 
     tick(at(23, 55))
-    machine.clock = at(0, date=TOMORROW)
     tick(at(0, date=TOMORROW))
 
     assert machine.notifications == ["No night ⏾ ❌", "5 min ⏾", "Night time ⏾"]
-    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, 0]
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS]
 
 
 def test_a_no_night_code_signed_with_another_secret_is_ignored(machine, files):
     files["redeem"].write_text(no_night_code(secret=b"\x05\x06\x07\x08"), encoding="utf-8")
     tick(at(NIGHT_HOUR))
-    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, 0]
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS]
 
 
 def test_without_a_secret_no_no_night_code_is_accepted(machine, files):
     files["redeem"].write_text(no_night_code(secret=b""), encoding="utf-8")
     monitor.tick(at(NIGHT_HOUR), KID, b"")
-    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, 0]
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS]
 
 
-def test_a_no_night_code_in_the_grace_period_calls_the_night_shutdown_off(machine, files, monkeypatch):
+def test_a_no_night_code_in_the_grace_period_calls_the_night_shutdown_off(machine, files):
     write_day(files, spent=600)
-    code = no_night_code()
-    monkeypatch.setattr(time, "sleep", lambda seconds: files["redeem"].write_text(code, encoding="utf-8"))
 
     tick(at(NIGHT_HOUR))
+    files["redeem"].write_text(no_night_code(), encoding="utf-8")
+    tick(at(NIGHT_HOUR) + A_CHECK_LATER)
 
     assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, "called off"]
     assert machine.notifications == ["Night time ⏾", "No night ⏾ ❌"]
     assert remaining_shown(files) == HOUR - 600
     assert today_data(files)["event_log"] == [
         "Night time, attempt 1 2026-09-14 21:00:00",
-        "no night code 2026-09-14 21:00:00",
-        "shutdown called off 2026-09-14 21:00:00",
+        "no night code 2026-09-14 21:00:10",
+        "shutdown called off 2026-09-14 21:00:10",
     ]
 
 
@@ -536,7 +625,7 @@ def test_an_extra_time_code_at_night_is_consumed_and_does_not_help(machine, file
 
     tick(at(NIGHT_HOUR))
 
-    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, 0]
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS]
     assert machine.notifications == ["+10 min ⏳", "Night time ⏾"]
     assert today_data(files)["granted_sec"] == 600
 
@@ -559,26 +648,7 @@ def test_fractions_of_a_second_are_carried_to_the_next_tick_not_lost(machine, fi
     assert today_data(files)["time_spent_sec"] == CHECK_INTERVAL_SECONDS + real_span
 
 
-# --- startup ---------------------------------------------------------------
-
-
-def test_startup_creates_today_with_yesterdays_leftover(machine, files):
-    write_day(files, date=TODAY - datetime.timedelta(days=1), spent=HOUR // 2)
-
-    monitor.startup(at(7, 30), KID)
-
-    data = today_data(files)
-    assert data["carryover_sec"] == HOUR // 2
-    assert data["time_spent_sec"] == 0
-    assert remaining_shown(files) == HOUR + HOUR // 2
-    assert data["event_log"] == ["carryover 1800 sec from previous day 2026-09-14 07:30:00"]
-
-
-def test_startup_publishes_a_number_even_when_the_child_is_not_there(machine, files):
-    machine.logged_in = False
-    write_day(files, spent=600)
-    monitor.startup(at(7, 30), KID)
-    assert remaining_shown(files) == HOUR - 600
+# --- a new day -------------------------------------------------------------
 
 
 def test_a_machine_left_on_overnight_opens_the_new_day_at_midnight(machine, files):
@@ -613,13 +683,25 @@ def test_a_logged_in_child_starts_the_new_day_at_midnight(machine, files):
 # --- with the server -------------------------------------------------------
 
 
-def test_startup_applies_a_grant_waiting_on_the_server(machine, files, sync):
+def test_the_first_tick_reports_a_grant_applied_before_the_reboot(machine, files, sync):
     write_server_files(files)
-    write_day(files, spent=HOUR)  # yesterday evening the time was up
+    write_day(files, granted=600)  # the grant was applied ...
+    remote_sync.save_applied_grant_ids([4], files["applied_grants"])  # ... but the server never heard
+
+    tick(at(8, 0))  # the server answers with nothing pending
+
+    assert sync.applied_grant_ids == [4]
+    assert today_data(files)["granted_sec"] == 600
+    assert remote_sync.load_applied_grant_ids(files["applied_grants"]) == []
+
+
+def test_a_grant_saves_a_machine_whose_time_is_up(machine, files, sync):
+    """Also the first tick after a boot, for a grant made while the machine was off."""
+    write_server_files(files)
+    write_day(files, spent=HOUR)
     sync.answer = SyncAnswer(pending_grants=[Grant(id=4, seconds=600)], settings_change=None)
 
-    monitor.startup(at(8, 0), KID)
-    tick(at(8, 1))  # reports the id, so the server does not send the grant again
+    tick(at(8, 0))
 
     assert machine.shutdowns == []
     assert machine.notifications == ["+10 min ⏳"]
@@ -628,36 +710,13 @@ def test_startup_applies_a_grant_waiting_on_the_server(machine, files, sync):
     assert data["time_spent_sec"] == HOUR + CHECK_INTERVAL_SECONDS
 
 
-def test_startup_reports_a_grant_applied_before_the_reboot(machine, files, sync):
-    write_server_files(files)
-    write_day(files, granted=600)  # the grant was applied ...
-    remote_sync.save_applied_grant_ids([4], files["applied_grants"])  # ... but the server never heard
-
-    monitor.startup(at(8, 0), KID)  # the server answers with nothing pending
-
-    assert sync.applied_grant_ids == [4]
-    assert today_data(files)["granted_sec"] == 600
-    assert remote_sync.load_applied_grant_ids(files["applied_grants"]) == []
-
-
-def test_a_grant_saves_a_machine_whose_time_is_up(machine, files, sync):
-    write_server_files(files)
-    write_day(files, spent=HOUR)
-    sync.answer = SyncAnswer(pending_grants=[Grant(id=4, seconds=600)], settings_change=None)
-
-    tick(at(8, 0))
-
-    assert machine.shutdowns == []
-    assert today_data(files)["time_spent_sec"] == HOUR + CHECK_INTERVAL_SECONDS
-
-
-def test_a_grant_in_the_grace_period_calls_the_shutdown_off(machine, files, sync, monkeypatch):
+def test_a_grant_in_the_grace_period_calls_the_shutdown_off(machine, files, sync):
     write_server_files(files)
     write_day(files, spent=HOUR - CHECK_INTERVAL_SECONDS)
-    grant = SyncAnswer(pending_grants=[Grant(id=4, seconds=600)], settings_change=None)
-    monkeypatch.setattr(time, "sleep", lambda seconds: setattr(sync, "answer", grant))
 
     tick(at(8, 0))
+    sync.answer = SyncAnswer(pending_grants=[Grant(id=4, seconds=600)], settings_change=None)
+    tick(at(8, 0) + A_CHECK_LATER)
 
     assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, "called off"]
     assert machine.notifications == ["0 min ⏳", "+10 min ⏳"]
@@ -671,7 +730,7 @@ def test_a_negative_grant_from_the_server_orders_the_shutdown(machine, files, sy
 
     tick(at(8, 0))
 
-    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, 0]
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS]
     assert machine.notifications == ["-10 min ⏳", "0 min ⏳"]
     assert today_data(files)["granted_sec"] == -600
     assert remaining_shown(files) == 0
@@ -687,15 +746,15 @@ def test_a_lower_limit_from_the_server_orders_the_shutdown(machine, files, sync)
 
     tick(at(8, 0))
 
-    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, 0]
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS]
     assert settings_in_force(files["settings"])["DAILY_LIMIT_SECONDS"] == HOUR // 4
     assert remaining_shown(files) == 0
 
 
 def test_a_later_night_from_the_server_counts_in_the_same_tick(machine, files, sync):
     """Shut down for the night, the hours extended on the server while the
-    machine was off, the child logged in again after the startup sync: the
-    first tick must not shut it down once more."""
+    machine was off: the first tick with the child at the screen must not
+    shut it down once more."""
     write_server_files(files)
     write_day(files, spent=HOUR // 2)
     sync.answer = SyncAnswer(
@@ -720,36 +779,131 @@ def test_an_earlier_night_from_the_server_counts_in_the_same_tick(machine, files
 
     tick(at(18, 30))
 
-    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, 0]
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS]
     assert machine.notifications == ["Night time ⏾"]
     assert settings_in_force(files["settings"])["ALLOWED_HOURS"] == ["6:00", "18:00"]
 
 
-def test_a_later_night_from_the_server_in_the_grace_period_calls_the_shutdown_off(
-    machine, files, sync, monkeypatch
-):
+def test_a_later_night_from_the_server_in_the_grace_period_calls_the_shutdown_off(machine, files, sync):
     write_server_files(files)
     write_day(files, spent=HOUR // 2)
-    later = SyncAnswer(
+
+    tick(at(NIGHT_HOUR, 30))
+    sync.answer = SyncAnswer(
         pending_grants=[],
         settings_change=SettingsChange(id=8, settings={"ALLOWED_HOURS": ["6:00", "23:00"]}),
     )
-    monkeypatch.setattr(time, "sleep", lambda seconds: setattr(sync, "answer", later))
-
-    tick(at(NIGHT_HOUR, 30))
+    tick(at(NIGHT_HOUR, 30) + A_CHECK_LATER)
 
     assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, "called off"]
     assert machine.notifications == ["Night time ⏾"]
     assert remaining_shown(files) == HOUR // 2
 
 
-def test_the_server_hears_of_a_shutdown_before_it_happens(machine, files, sync, monkeypatch):
+def test_the_server_hears_of_a_shutdown_while_it_counts_down(machine, files, sync):
+    """From the next tick's sync: the tick that orders the shutdown has synced
+    already, before it knew."""
     write_server_files(files)
     write_day(files, spent=HOUR - CHECK_INTERVAL_SECONDS)
-    syncs_before_shutdown = []
-    monkeypatch.setattr(os_tooling, "order_shutdown", lambda delay: syncs_before_shutdown.append(sync.calls))
+
+    tick(at(8, 0))
+    tick(at(8, 0) + A_CHECK_LATER)
+
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS]
+    assert sync.status.remaining_sec == 0
+    assert sync.status.event_log == ["time up, attempt 1 2026-09-14 08:00:00"]
+
+
+def test_the_server_hears_back_a_negative_grant_that_caused_the_shutdown(machine, files, sync):
+    write_server_files(files)
+    write_day(files, spent=HOUR - 300)  # five minutes left
+    sync.answer = SyncAnswer(pending_grants=[Grant(id=4, seconds=-600)], settings_change=None)
+
+    tick(at(8, 0))
+    tick(at(8, 0) + A_CHECK_LATER)
+
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS]
+    assert sync.applied_grant_ids == [4]
+
+
+# --- from the third attempt on, the countdown is only for the server -------
+# Offline it runs in full, as the shrinking grace periods far above show.
+
+LAST_DELAY_SECONDS = SHUTDOWN_DELAYS_SECONDS[-1]
+
+
+def test_a_third_attempt_gets_ten_seconds_once_the_server_has_answered(machine, files, sync):
+    write_server_files(files)
+    write_day(files, spent=HOUR, attempts=2)  # shut down twice, and switched on again
 
     tick(at(8, 0))
 
-    assert syncs_before_shutdown[0] == 2  # the regular one and the last word
-    assert sync.status.remaining_sec == 0
+    assert machine.shutdowns == [GRACE_CHECK_SECONDS]
+    assert machine.announced == [GRACE_CHECK_SECONDS]
+    assert machine.notifications == ["0 min ⏳"]
+    assert today_data(files)["event_log"] == [
+        "time up, attempt 3 2026-09-14 08:00:00",
+        "shutdown 2026-09-14 08:00:00",
+    ]
+
+
+def test_a_third_attempt_in_the_night_gets_ten_seconds_once_the_server_has_answered(machine, files, sync):
+    write_server_files(files)
+    write_day(files, attempts=2)
+
+    tick(at(NIGHT_HOUR, 30))
+
+    assert machine.shutdowns == [GRACE_CHECK_SECONDS]
+    assert machine.notifications == ["Night time ⏾"]
+
+
+def test_a_second_attempt_keeps_its_minute_whatever_the_server_says(machine, files, sync):
+    write_server_files(files)
+    write_day(files, spent=HOUR, attempts=1)
+
+    tick(at(8, 0))
+    tick(at(8, 0) + A_CHECK_LATER)
+
+    assert machine.shutdowns == [SHUTDOWN_DELAYS_SECONDS[1]]
+
+
+def test_a_third_attempt_waits_for_a_server_it_cannot_reach(machine, files, sync):
+    """As after a boot, with the network not up yet."""
+    write_server_files(files)
+    write_day(files, spent=HOUR, attempts=2)
+    sync.error = OSError("no network")
+
+    tick(at(8, 0))
+    tick(at(8, 0) + A_CHECK_LATER)
+
+    assert machine.shutdowns == [LAST_DELAY_SECONDS]
+    assert machine.announced == [LAST_DELAY_SECONDS]
+
+
+def test_a_third_attempt_is_cut_short_when_the_server_is_reached_and_brings_nothing(machine, files, sync):
+    write_server_files(files)
+    write_day(files, spent=HOUR, attempts=2)
+    sync.error = OSError("no network")
+
+    tick(at(8, 0))
+    sync.error = None  # it comes up meanwhile
+    tick(at(8, 0) + A_CHECK_LATER)
+    tick(at(8, 0) + 2 * A_CHECK_LATER)  # and the ten seconds are not started again
+
+    assert machine.shutdowns == [LAST_DELAY_SECONDS, GRACE_CHECK_SECONDS]  # the long countdown is replaced
+    assert machine.deadline == at(8, 0) + 2 * A_CHECK_LATER
+
+
+def test_a_grant_that_reaches_a_third_attempt_late_calls_the_shutdown_off(machine, files, sync):
+    write_server_files(files)
+    write_day(files, spent=HOUR, attempts=2)
+    sync.error = OSError("no network")
+
+    tick(at(8, 0))
+    sync.error = None
+    sync.answer = SyncAnswer(pending_grants=[Grant(id=4, seconds=600)], settings_change=None)
+    tick(at(8, 0) + A_CHECK_LATER)
+
+    assert machine.shutdowns == [LAST_DELAY_SECONDS, "called off"]
+    assert machine.notifications == ["0 min ⏳", "+10 min ⏳"]
+    assert remaining_shown(files) == 600 - CHECK_INTERVAL_SECONDS  # the first tick charged its own interval

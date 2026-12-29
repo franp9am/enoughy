@@ -2,9 +2,15 @@
 # update.ps1 updates from, sign it, build the setup exe and sign that too, commit VERSION,
 # tag the commit v<version> and publish the three files as a GitHub release.
 #
-#   powershell -ExecutionPolicy Bypass -File .\release.ps1 0.9.0 "What changed, in a sentence for the parent." [-NoSign] [-KeyFile ...]
+#   powershell -ExecutionPolicy Bypass -File .\release.ps1 0.9.0 "What changed, in a sentence for the parent." [-Prerelease] [-NoSign] [-KeyFile ...]
 #
 # The bypass is for a window whose policy refuses scripts.
+#
+# -Prerelease publishes the same files marked as a prerelease, which no installed
+# machine takes: they fetch GitHub's latest release, and a prerelease is never that.
+# Once it is tested, the same release becomes the real one:
+#
+#   gh release edit v0.9.0 --prerelease=false --latest
 #
 # Needs the private key (release_key.txt is its public half), a logged-in gh,
 # Inno Setup's iscc on the PATH and, for the exe's signature, SimplySign Desktop
@@ -12,6 +18,7 @@
 param(
     [Parameter(Mandatory)][version]$Version,
     [Parameter(Mandatory)][string]$Notes,   # the tag's message and the release's notes
+    [switch]$Prerelease,                    # for testing: no installed machine updates to it
     [switch]$NoSign,                        # leave the setup exe unsigned; SmartScreen warns about it
     [string]$KeyFile = (Join-Path $HOME ".enoughy\release_key.pfx")
 )
@@ -75,6 +82,11 @@ git tag -a $Tag -m $Notes
 if ($LASTEXITCODE -ne 0) { throw "Could not tag." }
 git push --atomic origin HEAD $Tag
 if ($LASTEXITCODE -ne 0) { throw "Could not push; the commit and the tag $Tag are local, delete the tag before retrying." }
-gh release create $Tag $zip "$zip.sig" $exe --title $Tag --notes-from-tag
+$mark = @(); if ($Prerelease) { $mark = @("--prerelease") }
+gh release create $Tag $zip "$zip.sig" $exe --title $Tag --notes-from-tag @mark
 if ($LASTEXITCODE -ne 0) { throw "gh release create failed; the tag is pushed, delete it before retrying." }
-Write-Host "Released $Tag."
+if ($Prerelease) {
+    Write-Host "Published $Tag as a prerelease; no installed machine takes it. To release it: gh release edit $Tag --prerelease=false --latest"
+} else {
+    Write-Host "Released $Tag."
+}

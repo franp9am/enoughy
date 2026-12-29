@@ -54,7 +54,9 @@
   fails, for example a firewall blocking python.exe.
 * server and monitor: a "No night today" button on the dashboard, sent through
   the sync like a grant and pinned to the parent's date, so one delivered after
-  midnight expires. Monitor release and server deploy go together.
+  midnight expires. With it the monitor reports a night lifted, by the button
+  or by a code, and the dashboard's moon goes out for that day; today the moon
+  stays on after a no-night code. Monitor release and server deploy go together.
 * server: the child's time zone on the dashboard, for a family that travels or
   moves. Until then the night and the day's reset stay at home time.
 * monitor: a window whose night starts before its day starts, `["5:00", "1:00"]`,
@@ -77,3 +79,24 @@
 * android: enoughy as device owner, installed by a QR code at first setup.
   Only sensible for new phones (needs a factory reset) and as one budget shared
   with the PC. 
+
+## Rejected
+
+* monitor: lock the account of a child who restarts after a shutdown, so that
+  a restart gains nothing. Built and tried on the VM, 2026-12-24, then dropped:
+  * It fails closed. A monitor that breaks, or a machine without internet,
+    leaves the child locked out until an administrator types
+    `net user <child> /active:yes`. Where every administrator is a monitored
+    child, or the other one's password is forgotten, only Safe Mode gets
+    anybody back in. Everything else in enoughy fails open.
+  * `net user /active:no` takes the account off the login screen, a Microsoft
+    account too, so it looks deleted. Enabled again, it comes back only once
+    `LogonUI.exe` is ended, which nothing documents. Logon hours, `/times:`,
+    would keep it visible, but a PIN gets past them.
+  * The monitor has to ask the server for a child who is not at the screen,
+    so "Last seen" on the dashboard needs a field of its own to stay true.
+  * Offline it cannot be done at all, since a code is typed after logging in.
+* monitor: log the child off, in place of a second and later shutdown.
+  Logging in again is one click and no reboot, so the child would get twenty
+  seconds for every click, enough to chat all night. It would only work with
+  a monitor that notices a login within two seconds (too hacky and not clean, rejected so far).
