@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Contact &middot; Enoughy{% endblock %}
+{% block description %}Who makes Enoughy and where to write.{% endblock %}
+{% block style %}
+<style>
+  /* a reading page, as /why: prose width, no card around it */
+  .page { max-width: 42rem; }
+  .card.plain { background: none; border: none; border-radius: 0; }
+  .section { padding: 1.5rem 0; }
+  h1 { margin: 0; min-height: 0; }
+  .section h2 { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; font-size: 1.9rem; margin: 0 0 2rem; }
+  .points { margin: 0; padding: 0; list-style: none; font-size: .95rem; line-height: 1.5; color: #666; }
+  .points li { margin: 0 0 1.3rem; }
+  .term { display: block; font-family: Georgia, 'Times New Roman', serif; font-size: 1.15rem; color: #1a1a1a; margin-bottom: .15rem; }
+  .points a { color: #1a1a1a; }
+  .back {
+    display: inline-block; margin-bottom: .8rem;
+    font-size: .9rem; color: #666; text-decoration: none;
+  }
+  .back:hover { color: #1a1a1a; }
+  .section:first-child { padding-top: .5rem; }
+</style>
+{% endblock %}
+{% block heading %}{% endblock %}
+{% block contact_line %}{% endblock %}
+{% block content %}
+<a class="back" href="{{ url_for('index') }}">&larr; Enoughy</a>
+<div class="card plain">
+  <div class="section">
+    <h2>Contact</h2>
+    <ul class="points">
+      <li><span class="term">Write to me</span><a href="{{ contact_link }}">{{ contact_shown }}</a><br>
+        A question, a bug, something you miss: all welcome. Enoughy is made by one person in spare time, so an answer can take a few days.</li>
+      <li><span class="term">Who makes it</span><a href="https://pfranek.net">Peter Franek</a><br>
+        I made Enoughy for my son first, since we weren't happy with Microsoft Family Safety or the third-party apps. Later, friends and strangers started using it, and helped to improve and debug it.</li>
+      <li><span class="term">If you like Enoughy</span>Like it on <a href="https://alternativeto.net/software/enoughy/about/">AlternativeTo</a>, so other parents find it.<br>
+        Star it on <a href="https://github.com/franp9am/enoughy">GitHub</a>, where the source is.<br>
+        Or just tell another parent.</li>
+    </ul>
+  </div>
+</div>
+{% endblock %}

@@ -554,6 +554,13 @@ def manual(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(request, "manual.html", {"parent": parent_if_logged_in(request)})
 
 
+@app.head("/contact")
+@app.get("/contact")
+def contact(request: Request) -> HTMLResponse:
+    """Where to write and who makes enoughy, then what helps it if somebody likes it."""
+    return templates.TemplateResponse(request, "contact.html", {"parent": parent_if_logged_in(request)})
+
+
 @app.get("/login")
 def login_form(request: Request) -> HTMLResponse:
     next_path = request.query_params.get("next", "/")

@@ -21,8 +21,6 @@
 * server: add instructions for several children on one computer to /install.
 * server and installer: a setup code works only once, and a reused one is refused
   with "get a new code on your page".
-* server: a feedback page linked from the dashboard, with a link to rate enoughy
-  on AlternativeTo.
 * monitor: its own time zone, since a child can change the Windows one to skip
   the night or get another day. Taken from Windows at the first start that
   finds none stored; from then on local time is UTC in that zone. No `tzlocal`

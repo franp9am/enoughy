@@ -76,8 +76,8 @@
 
     {% block content %}{% endblock %}
     {% block contact_line %}
-    <p class="contact">{% block contact %}Something doesn't work, or isn't clear? Write to me:{% endblock %}
-      <a href="{{ contact_link }}">{{ contact_shown }}</a></p>
+    <p class="contact">{% block contact %}Something doesn't work, or isn't clear?{% endblock %}
+      <a href="{{ url_for('contact') }}">Contact</a></p>
     {% endblock %}
   </div>
   <script>
