@@ -10,7 +10,8 @@
 * server: a parent changes their own password on the page; until then
   `set_password.py` by the maintainer.
 * server: a lost-password page where a parent sets a new password with their login
-  and the token of one of their children.
+  and the token of one of their children, refused unless every child of the family
+  last reported itself a standard user.
 * server: a second parent joins the family by an invite link from the first
   parent's page.
 * installer: on a machine with several children, the uninstall asks whether to
