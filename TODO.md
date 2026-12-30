@@ -18,15 +18,11 @@
   take off one child or everything. Today it always removes everything.
 * installer and server: with a server, the time limits are set only on the page
   (default 2 hours, no night), and offline the installer asks for 24-hour times.
-* server: the settings page confirms a save plainly.
 * server: add instructions for several children on one computer to /install.
 * server and installer: a setup code works only once, and a reused one is refused
   with "get a new code on your page".
-* monitor: its own time zone, since a child can change the Windows one to skip
-  the night or get another day. Taken from Windows at the first start that
-  finds none stored; from then on local time is UTC in that zone. No `tzlocal`
-  or `tzdata`: ask Windows through `ctypes`. Changing it from the dashboard
-  comes later.
+* monitor and installer: fix time zone changes by the child, either by taking
+  away the right to change it, or by reading the time zone once and using it forever.
 
 ## Linux
 
