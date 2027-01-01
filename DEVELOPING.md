@@ -37,7 +37,8 @@ under `data\`. What the child may touch is their own folder in
   the code, so it is good on the day it was made only. The monitor empties
   `extra_time.txt` at every check, so a code is judged once; the day's json lists the
   codes it granted. It also counts the codes with a wrong signature: after twelve in a
-  day the monitor reads no code until the next day, so a script cannot guess one.
+  day the monitor tells the child so and reads no code until the next day, so a script
+  cannot guess one.
 * The shutdown waits three minutes after "time up" and after "Night time"; more time,
   or a later night, arriving in them calls it off. The second shutdown ordered since a
   grant, a code, a settings change or midnight waits one minute, every later one 40

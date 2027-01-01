@@ -160,6 +160,7 @@ def redeem_code(data, datafile, now, child: str, secret: bytes):
         data["wrong_codes"] += 1
         if data["wrong_codes"] == MAX_WRONG_CODES_PER_DAY:  # for the server's journal: somebody is guessing
             log_event(data, f"warning: {MAX_WRONG_CODES_PER_DAY} wrong codes, no code is read until tomorrow {now_str}", datafile)
+            os_tooling.notify("Wrong codes ❌\nLocked today 🔒", child)
         save_data(data, datafile)
     if redeem["status"] != "valid" or redeem["redeem_code"] in data["redeemed_codes"]:
         return

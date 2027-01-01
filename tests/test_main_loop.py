@@ -397,7 +397,7 @@ def test_after_the_days_wrong_codes_no_code_is_read_not_even_a_right_one(machine
     data = today_data(files)
     assert data["granted_sec"] == 0
     assert not data["no_night"]
-    assert machine.notifications == []
+    assert machine.notifications == ["Wrong codes ❌\nLocked today 🔒"]  # told once, at the last wrong one
     last_wrong = next_check - datetime.timedelta(seconds=CHECK_INTERVAL_SECONDS)
     assert data["event_log"] == [  # once, for the server's journal
         f"warning: {MAX_WRONG_CODES_PER_DAY} wrong codes, no code is read until tomorrow {last_wrong}"
