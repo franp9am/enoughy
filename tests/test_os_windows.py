@@ -45,3 +45,28 @@ def test_a_shutdown_with_nothing_pending_is_ordered_without_an_abort(shutdown_ex
 
     assert shutdown_exe.pending == 180
     assert shutdown_exe.aborts == 0
+
+
+def test_a_logoff_ends_every_session_of_that_user_and_nobody_elses(monkeypatch):
+    logged_off = []
+
+    class FakeSessionApi:
+        def WTSLogoffSession(self, server, session_id, wait):
+            logged_off.append((session_id, wait))
+
+    monkeypatch.setattr(os_windows, "_wtsapi32", FakeSessionApi())
+    # session id to (user, at the unlocked screen)
+    monkeypatch.setattr(os_windows, "_sessions", lambda: {1: ("kid", True), 2: ("mum", False), 3: ("Kid", False)})
+
+    os_windows.log_off("kid")
+
+    assert logged_off == [(1, True), (3, True)]  # waited for: the shutdown is ordered after it
+
+
+def test_a_logoff_windows_will_not_do_is_not_an_error(monkeypatch):
+    def no_answer():
+        raise OSError("the session API does not answer")
+
+    monkeypatch.setattr(os_windows, "_sessions", no_answer)
+
+    os_windows.log_off("kid")

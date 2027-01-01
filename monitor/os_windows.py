@@ -15,6 +15,7 @@ SESSION_GONE = (2, 7022)  # ERROR_FILE_NOT_FOUND, ERROR_CTX_WINSTATION_NOT_FOUND
 MESSAGE_BOX_OK = 0
 NO_TIMEOUT = 0
 WAIT_FOR_CLICK = False
+WAIT_FOR_LOGOFF = True
 CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 DOWNLOAD_TIMEOUT_SECONDS = 120  # for the whole of it; the launcher waits meanwhile
 MAX_DOWNLOAD_ERROR_CHARS = 300  # of what PowerShell said of a download that failed
@@ -152,6 +153,20 @@ def order_shutdown(delay_seconds: int) -> None:
 
 def abort_shutdown() -> None:
     subprocess.run(["shutdown", "/a"], creationflags=CREATE_NO_WINDOW)
+
+
+def log_off(user: str) -> None:
+    """Ends every session of that user, locked or not, and with it the
+    programs running in it; returns once they are gone. For a child whose
+    script orders and aborts shutdowns faster than the monitor can: the
+    script goes, and the order after this one stands. Never raises: that
+    order is placed whatever happens here."""
+    try:
+        for session_id, (name, _) in _sessions().items():
+            if name.lower() == user.lower():
+                _wtsapi32.WTSLogoffSession(WTS_CURRENT_SERVER, session_id, WAIT_FOR_LOGOFF)
+    except OSError:
+        pass
 
 
 def download(url: str, target: Path) -> None:

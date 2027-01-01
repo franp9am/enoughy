@@ -52,7 +52,7 @@ class Machine:
         self.deadline = None  # when the ordered shutdown comes; a test sets None for a restart
         self.notifications = []  # what the child saw on screen
         self.announced = []  # the delay the child was told with every shutdown
-        self.shutdowns = []  # the delay of every shutdown ordered, "called off" for an abort
+        self.shutdowns = []  # the delay of every shutdown ordered, "called off" for an abort, "logged off"
 
 
 @pytest.fixture
@@ -69,6 +69,7 @@ def machine(monkeypatch):
     monkeypatch.setattr(os_tooling, "notify_shutdown", notify_shutdown)
     monkeypatch.setattr(os_tooling, "order_shutdown", lambda delay: m.shutdowns.append(delay))
     monkeypatch.setattr(os_tooling, "abort_shutdown", lambda: m.shutdowns.append("called off"))
+    monkeypatch.setattr(os_tooling, "log_off", lambda user: m.shutdowns.append("logged off"))
     real_tick = monitor.tick
 
     def round_of_the_loop(now, child, secret):
@@ -256,9 +257,10 @@ def test_a_code_starts_the_count_of_shutdowns_again(machine, files):
     assert today_data(files)["shutdown_attempts"] == 1
 
 
-def test_a_machine_still_up_after_the_countdown_gets_the_undelayed_shutdown(machine, files):
+def test_a_machine_still_up_after_the_countdown_gets_the_logoff_and_the_undelayed_shutdown(machine, files):
     """The child called the countdown off with `shutdown /a`, or closed the lid
-    in it and opened it the same day, the time still up."""
+    in it and opened it the same day, the time still up. The logoff comes
+    first: it ends a script of the child's that would call this one off too."""
     write_day(files, spent=HOUR)
     end = at(8, 0) + datetime.timedelta(seconds=SHUTDOWN_DELAY_SECONDS)
 
@@ -268,7 +270,7 @@ def test_a_machine_still_up_after_the_countdown_gets_the_undelayed_shutdown(mach
     assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS]
     tick(end + A_CHECK_LATER)
 
-    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, 0]
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, "logged off", 0]
     assert today_data(files)["shutdown_attempts"] == 1
 
 
@@ -297,7 +299,7 @@ def test_a_last_order_that_windows_will_not_start_is_not_a_crash(machine, files,
     tick(at(8, 0))
     tick(at(8, 4))
 
-    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, 0]
+    assert machine.shutdowns == [SHUTDOWN_DELAY_SECONDS, "logged off", 0]
 
 
 def test_the_child_is_warned_five_minutes_before_night_once(machine, files):

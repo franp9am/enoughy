@@ -169,6 +169,10 @@ def abort_shutdown() -> None:
     _run(["systemctl", "reset-failed", f"{SHUTDOWN_UNIT}.timer", f"{SHUTDOWN_UNIT}.service"])
 
 
+def log_off(user: str) -> None:
+    """Nothing to do: the countdown is the system's, and nothing of the child's stops it."""
+
+
 def is_administrator(user: str) -> Optional[bool]:
     """Not told here: the setup makes no administrator and unmakes none."""
     return None

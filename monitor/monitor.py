@@ -474,7 +474,9 @@ def enforce_shutdown(reason, data, datafile, now, child: str, deadline, server_a
         deadline = now + grace
     elif now >= deadline + grace:
         # still up one check after the countdown's end: the child called it off
-        # with `shutdown /a`, or the machine slept through it
+        # with `shutdown /a`, or the machine slept through it. The child is
+        # logged off first, so nothing of theirs calls this one off too.
+        os_tooling.log_off(child)
         try:
             os_tooling.order_shutdown(0)
         except OSError:
