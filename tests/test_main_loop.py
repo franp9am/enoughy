@@ -15,6 +15,7 @@ import remote_sync
 from config import (
     CHECK_INTERVAL_SECONDS,
     GRACE_CHECK_SECONDS,
+    MAX_WRONG_CODES_PER_DAY,
     SHUTDOWN_DELAYS_SECONDS,
     SIGNATURE_CHARS,
 )
@@ -141,6 +142,21 @@ def redeem_code(minutes, date="2026-09-14") -> str:
     """What the child types: the minutes, and the signature of the date and minutes."""
     sign = hmac.new(SECRET, f"{date}:{minutes}".encode(), hashlib.sha256).hexdigest()[:SIGNATURE_CHARS]
     return f"{minutes}:{sign}"
+
+
+def wrong_code(minutes) -> str:
+    """A guess: the minutes with a signature that is not theirs."""
+    right = redeem_code(minutes)
+    return right[:-1] + ("0" if right[-1] != "0" else "1")
+
+
+def guess(files, codes, start=None):
+    """One check for each code, as a script would write them into the file."""
+    start = start or at(8, 0)
+    for number, code in enumerate(codes):
+        files["redeem"].write_text(code, encoding="utf-8")
+        tick(start + datetime.timedelta(seconds=number * CHECK_INTERVAL_SECONDS))
+    return start + datetime.timedelta(seconds=len(codes) * CHECK_INTERVAL_SECONDS)  # the next check
 
 
 def no_night_code(date="2026-09-14", secret=SECRET) -> str:
@@ -366,6 +382,56 @@ def test_a_redeem_code_adds_its_time_once(machine, files):
     assert machine.notifications == ["+10 min ⏳"]
     assert data["event_log"] == ["redeem code 600 2026-09-14 08:00:00"]
     assert data["redeemed_codes"] == [redeem_code(10)]
+
+
+def test_after_the_days_wrong_codes_no_code_is_read_not_even_a_right_one(machine, files):
+    """A script that tries a signature at every check: one in 16**SIGNATURE_CHARS
+    is right, and the right one it reaches must win nothing."""
+    next_check = guess(files, [wrong_code(600 + n) for n in range(MAX_WRONG_CODES_PER_DAY)])
+
+    files["redeem"].write_text(redeem_code(600), encoding="utf-8")
+    tick(next_check)
+    files["redeem"].write_text(no_night_code(), encoding="utf-8")
+    tick(next_check + datetime.timedelta(seconds=CHECK_INTERVAL_SECONDS))
+
+    data = today_data(files)
+    assert data["granted_sec"] == 0
+    assert not data["no_night"]
+    assert machine.notifications == []
+    last_wrong = next_check - datetime.timedelta(seconds=CHECK_INTERVAL_SECONDS)
+    assert data["event_log"] == [  # once, for the server's journal
+        f"warning: {MAX_WRONG_CODES_PER_DAY} wrong codes, no code is read until tomorrow {last_wrong}"
+    ]
+
+
+def test_one_wrong_code_fewer_and_a_right_one_still_counts(machine, files):
+    next_check = guess(files, [wrong_code(600 + n) for n in range(MAX_WRONG_CODES_PER_DAY - 1)])
+
+    files["redeem"].write_text(redeem_code(10), encoding="utf-8")
+    tick(next_check)
+
+    assert today_data(files)["granted_sec"] == 600
+    assert machine.notifications == ["+10 min ⏳"]
+
+
+def test_only_a_wrong_signature_counts_as_a_wrong_code(machine, files):
+    """What cannot win is no guess: a code in no format, and a right one typed again."""
+    next_check = guess(files, [redeem_code(10)] * MAX_WRONG_CODES_PER_DAY + ["let me in", "60", "x:y:z", ":"] * 3)
+
+    files["redeem"].write_text(redeem_code(20), encoding="utf-8")
+    tick(next_check)
+
+    assert today_data(files)["wrong_codes"] == 0
+    assert today_data(files)["granted_sec"] == 600 + 1200
+
+
+def test_the_next_day_reads_codes_again(machine, files):
+    guess(files, [wrong_code(600 + n) for n in range(MAX_WRONG_CODES_PER_DAY)])
+
+    files["redeem"].write_text(redeem_code(10, date=TOMORROW.isoformat()), encoding="utf-8")
+    tick(at(8, 0, date=TOMORROW))
+
+    assert day_data(files, TOMORROW)["granted_sec"] == 600
 
 
 def test_a_code_from_another_day_is_refused_and_taken_out_of_the_file(machine, files):

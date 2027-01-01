@@ -36,4 +36,7 @@ NIGHT_WARNING_SECONDS = 5 * 60  # the child is told this long before the night
 
 SIGNATURE_CHARS = 4  # changing it invalidates codes already handed out
 MAX_REDEEM_FILE_BYTES = 128
+# A signature is one of 16**SIGNATURE_CHARS, and a script would try one at every
+# check. After this many wrong ones in a day no code is read until the next day.
+MAX_WRONG_CODES_PER_DAY = 12
 UNSENT_EVENTS_KEPT = 100  # a machine in offline mode, or long without a connection, drops the oldest

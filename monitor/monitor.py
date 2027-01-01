@@ -17,6 +17,7 @@ from config import (
     GRACE_CHECK_SECONDS,
     MAX_CRASH_LOG_BYTES,
     MAX_REDEEM_FILE_BYTES,
+    MAX_WRONG_CODES_PER_DAY,
     NIGHT_WARNING_SECONDS,
     SHARED_DIR,
     SHUTDOWN_DELAYS_SECONDS,
@@ -104,6 +105,7 @@ def load_data(datafile):
         "granted_sec": 0,
         "no_night": False,
         "redeemed_codes": [],
+        "wrong_codes": 0,  # codes with a wrong signature today; here and not in memory, which a restart empties
         "shutdown_attempts": 0,  # shutdowns ordered since the last ordinary tick, grant, code or settings change
         "event_log": [],
     }
@@ -141,7 +143,11 @@ def redeem_code(data, datafile, now, child: str, secret: bytes):
     A code is judged once: it leaves the file whatever the verdict, since one
     left behind would be tried again under every later date, each a 1 in
     16**SIGNATURE_CHARS lottery; and the day's list of redeemed codes makes
-    a valid one work once, saved with what the code did, in one write."""
+    a valid one work once, saved with what the code did, in one write.
+    After MAX_WRONG_CODES_PER_DAY codes with a wrong signature none is read
+    until the next day, a right one neither: reading it would be one more guess."""
+    if data["wrong_codes"] >= MAX_WRONG_CODES_PER_DAY:
+        return
     redeem_file = SHARED_DIR / child / "extra_time.txt"
     redeem = read_redeem_file(redeem_file, secret, now.date())
     if redeem["redeem_code"] is not None:  # there was a code, and it was judged
@@ -149,9 +155,14 @@ def redeem_code(data, datafile, now, child: str, secret: bytes):
             redeem_file.write_text("", encoding="utf-8")
         except OSError:
             pass
+    now_str = now.strftime(TIMESTAMP_FORMAT)
+    if redeem["status"] == "invalid signature":
+        data["wrong_codes"] += 1
+        if data["wrong_codes"] == MAX_WRONG_CODES_PER_DAY:  # for the server's journal: somebody is guessing
+            log_event(data, f"warning: {MAX_WRONG_CODES_PER_DAY} wrong codes, no code is read until tomorrow {now_str}", datafile)
+        save_data(data, datafile)
     if redeem["status"] != "valid" or redeem["redeem_code"] in data["redeemed_codes"]:
         return
-    now_str = now.strftime(TIMESTAMP_FORMAT)
     data["redeemed_codes"].append(redeem["redeem_code"])
     data["shutdown_attempts"] = 0
     if redeem["nonight"]:

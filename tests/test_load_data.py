@@ -9,6 +9,7 @@ DEFAULTS = {
     "granted_sec": 0,
     "no_night": False,
     "redeemed_codes": [],
+    "wrong_codes": 0,
     "shutdown_attempts": 0,
     "event_log": [],
 }
