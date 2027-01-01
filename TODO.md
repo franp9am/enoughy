@@ -65,16 +65,6 @@
 * monitor: a naive filter of adult content, either by a family-safe DNS
   setting or by a local list of porn domains.
 
-## Open questions
-
-* installer: tighten the rights on the shared folder. The child has Modify on
-  all of `EnoughyShared\<child>`, where SYSTEM writes too, but needs to write
-  only `extra_time.txt`: read on the folder, write without delete on that file
-  should do. Not tried; needs the installer run again on installed PCs.
-* android: enoughy as device owner, installed by a QR code at first setup.
-  Only sensible for new phones (needs a factory reset) and as one budget shared
-  with the PC. 
-
 ## Rejected
 
 * monitor: lock the account of a child who restarts after a shutdown, so that
