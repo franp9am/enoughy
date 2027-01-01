@@ -52,7 +52,6 @@
     font-size: 1rem; font-family: inherit;
   }
   dialog input:focus { outline: none; border-color: #888; }
-  dialog .error { margin: .6rem 0 0; color: #b00020; }
   dialog .buttons { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
   dialog .buttons button {
     padding: .55rem 1.2rem; border-radius: 6px; border: 1px solid #ccc; cursor: pointer;
@@ -139,7 +138,6 @@
     {% endif %}
     <p>To confirm, type your password.</p>
     <input type="password" name="password" placeholder="Password" autocomplete="current-password" autofocus required>
-    {% if wrong_password %}<p class="error">That is not your password. Nothing was removed.</p>{% endif %}
     <div class="buttons">
       <button type="button" onclick="this.closest('dialog').close()">Cancel</button>
       <button type="submit" class="danger">Remove family</button>
@@ -155,12 +153,6 @@
     time.textContent = new Date(time.dateTime).toLocaleString([], { weekday: "long", hour: "2-digit", minute: "2-digit" });
   });
 </script>
-{% if wrong_password %}
-<script>
-  // a wrong password brings the page back with the popup open again
-  document.getElementById("remove-family").showModal();
-</script>
-{% endif %}
 {% endblock %}
 
 {% block contact_line %}{% endblock %}

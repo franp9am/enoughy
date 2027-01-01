@@ -562,11 +562,24 @@ def contact(request: Request) -> HTMLResponse:
 
 
 @app.get("/login")
-def login_form(request: Request) -> HTMLResponse:
+def login_form(request: Request, logged_out: bool = False) -> HTMLResponse:
+    """`logged_out` is how a wrong password typed to confirm something comes here."""
     next_path = request.query_params.get("next", "/")
+    error = "That was not your password, so you are logged out. Nothing was changed." if logged_out else None
     return templates.TemplateResponse(
-        request, "login.html", {"error": None, "next": local_path(next_path)}
+        request, "login.html", {"error": error, "next": local_path(next_path)}
     )
+
+
+def logged_out_for_wrong_password(connection, request: Request, parent, next_path: str) -> RedirectResponse:
+    """The answer to a wrong password where a logged-in parent is asked for it
+    again: the session ends, and the next try is a login, which the server in
+    front limits. So a browser left logged in gives one guess, not as many as
+    somebody cares to make. After the login the parent is back at `next_path`."""
+    log.warning(f"wrong password of parent {parent.id} to confirm, logged out")
+    response = end_session(connection, request)
+    response.headers["location"] = f"/login?logged_out=1&next={next_path}"
+    return response
 
 
 def parent_logging_in(login: str, password: str) -> Parent | None:
@@ -718,14 +731,13 @@ def logout(request: Request) -> RedirectResponse:
 
 
 @app.get("/parent")
-def parent_page(request: Request, wrong_password: bool = False) -> HTMLResponse:
-    """The parent's own page: the children and what is done to them, and the way out.
-    `wrong_password` is how a refused "Remove family" comes back, its popup open."""
-    return render_parent_page(request, current_parent(request), wrong_password)
+def parent_page(request: Request) -> HTMLResponse:
+    """The parent's own page: the children and what is done to them, and the way out."""
+    return render_parent_page(request, current_parent(request))
 
 
 def render_parent_page(
-    request: Request, parent, wrong_password: bool = False, new_api_token: tuple | None = None
+    request: Request, parent, new_api_token: tuple | None = None
 ) -> HTMLResponse:
     """`new_api_token` is a child's id and the token just made for them: the
     page shows a token this once and never again."""
@@ -751,7 +763,6 @@ def render_parent_page(
             "new_api_token": new_api_token,
             "lifetime_hours": SETUP_CODE_LIFETIME // timedelta(hours=1),
             "family": family,
-            "wrong_password": wrong_password,
         },
     )
 
@@ -759,14 +770,15 @@ def render_parent_page(
 @app.post("/family/delete")
 async def delete_family(request: Request) -> Response:
     """The whole family off the server, for good. The password is asked again:
-    a browser stays logged in for months, and this cannot be taken back. The
+    a browser stays logged in for months, and this cannot be taken back. A
+    wrong one logs the parent out. The
     monitors still installed are refused at their next sync and go on offline."""
     parent = current_parent(request)
     form = await request.form()
     connection = db.connect()
     try:
         if parent_from_credentials(connection, parent.login, form.get("password", "")) is None:
-            return RedirectResponse("/parent?wrong_password=1", status_code=303)
+            return logged_out_for_wrong_password(connection, request, parent, "/parent")
         remove_family.remove_family(connection, parent.family_id)
         log.info(f"family {parent.family_id} removed by parent {parent.id}")
         return end_session(connection, request)  # to the front page, without the cookie
@@ -854,12 +866,16 @@ def forgot_admin_password(request: Request) -> HTMLResponse:
 async def ask_to_make_admin(request: Request) -> RedirectResponse:
     """The button of that page: at its next sync the monitor makes the child an
     administrator again, as before the install, and the parent sets a new
-    password from there."""
+    password from there. The parent's own password is asked again: a browser
+    stays logged in for months, and a child at it could lift their own limits.
+    A wrong one logs the parent out."""
     parent = current_parent(request)
     form = await request.form()
     connection = db.connect()
     try:
         child = require_child_in_family(connection, int(form.get("child_id", 0)), parent.family_id)
+        if parent_from_credentials(connection, parent.login, form.get("password", "")) is None:
+            return logged_out_for_wrong_password(connection, request, parent, "/forgot-admin-password")
         with connection:
             connection.execute("UPDATE children SET make_admin = 'wanted' WHERE id = ?", (child["id"],))
         log.info(f"child {child['id']} is to be an administrator, asked by parent {parent.id}")

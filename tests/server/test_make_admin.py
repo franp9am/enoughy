@@ -10,6 +10,7 @@ PAGE = "/forgot-admin-password"
 BUTTON = "Make Tom an administrator"
 WARNING = "Tom is an administrator of the computer and can switch the limits off"  # on the parent's page
 TOM = 1  # the only child in the database
+PASSWORD = "correct horse"  # anna's, asked again by the button
 
 
 @pytest.fixture
@@ -47,7 +48,7 @@ def test_the_button_is_for_a_child_who_is_a_standard_user(report, anna_logged_in
 
 def test_the_monitor_is_told_once_and_the_child_reported_an_administrator_ends_it(report, anna_logged_in):
     report(False)
-    pressed = anna_logged_in.post("/children/make-admin", data={"child_id": TOM})
+    pressed = anna_logged_in.post("/children/make-admin", data={"child_id": TOM, "password": PASSWORD})
     assert pressed.url.path == PAGE and "Waiting for Tom's computer" in pressed.text
     assert report(False) is True
     assert report(True) is False
@@ -61,21 +62,36 @@ def test_the_monitor_is_told_once_and_the_child_reported_an_administrator_ends_i
 
 def test_a_child_still_a_standard_user_after_it_was_sent_is_a_failure_the_page_tells(report, anna_logged_in):
     report(False)
-    anna_logged_in.post("/children/make-admin", data={"child_id": TOM})
+    anna_logged_in.post("/children/make-admin", data={"child_id": TOM, "password": PASSWORD})
     assert report(False) is True
     assert report(False) is False  # not sent again
     assert asked() == "failed"
     page = anna_logged_in.get(PAGE).text
     assert "Tom's computer could not do it" in page and BUTTON in page
-    anna_logged_in.post("/children/make-admin", data={"child_id": TOM})  # the parent tries again
+    anna_logged_in.post("/children/make-admin", data={"child_id": TOM, "password": PASSWORD})  # the parent tries again
     assert report(False) is True
+
+
+@pytest.mark.parametrize("typed", [{"password": "wrong horse"}, {}])
+def test_a_wrong_password_asks_nothing_of_the_monitor_and_logs_out(report, anna_logged_in, typed):
+    report(False)
+    answer = anna_logged_in.post("/children/make-admin", data={"child_id": TOM, **typed})
+    assert answer.url.path == "/login" and "That was not your password, so you are logged out" in answer.text
+    assert asked() is None
+    # the session is over, so the second guess is not even weighed
+    again = anna_logged_in.post("/children/make-admin", data={"child_id": TOM, "password": PASSWORD})
+    assert again.url.path == "/login" and asked() is None
+    assert report(False) is False
+    next_path = dict(answer.url.params)["next"]
+    back = anna_logged_in.post("/login", data={"login": "anna", "password": PASSWORD, "next": next_path})
+    assert back.url.path == PAGE and BUTTON in back.text  # the login leads back to the button
 
 
 def test_another_familys_child_cannot_be_asked_for(report, client):
     report(False)
     client.get("/logout")
     client.post("/register", data={"login": "eve", "password": "battery staple", "password_again": "battery staple"})
-    assert client.post("/children/make-admin", data={"child_id": TOM}).status_code == 404
+    assert client.post("/children/make-admin", data={"child_id": TOM, "password": PASSWORD}).status_code == 404
     assert asked() is None
 
 
