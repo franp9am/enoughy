@@ -700,19 +700,22 @@ begin
   RegisterTask('EnoughyMonitor', 8, 'SYSTEM', 5, 1, 'powershell.exe',
     ExpandConstant('-NoProfile -ExecutionPolicy Bypass -File "{app}\launcher.ps1"'), ExpandConstant('{app}'));
   // Per child: their shared folder, which besides SYSTEM and Administrators
-  // only that account may write, so no child touches another's; in it the
-  // redeem file, which the "Extra time" dialog writes the code
-  // into; and task 2, the overlay in their session when they log in, started
-  // through the starter, so it is the widget of the latest release. Every
-  // child in data\ gets these again, so a machine set up for one child at a
-  // time ends up consistent with data\.
+  // only that account reads, and makes, renames and removes nothing in: in a
+  // folder the child could write, a link planted under a name the monitor
+  // writes to would aim that write at any file there is. In it the redeem
+  // file, the one thing the child writes, which the "Extra time" dialog
+  // writes the code into; and task 2, the overlay in their session when they
+  // log in, started through the starter, so it is the widget of the latest
+  // release. Every child in data\ gets these again, so a machine set up for
+  // one child at a time ends up consistent with data\.
   At('setting up the children');
   Names := Children;
   for I := 0 to GetArrayLength(Names) - 1 do begin
     Shared := ExpandConstant('{#SharedDir}\') + Names[I];
     ForceDirectories(Shared);
-    Run('{sys}\icacls.exe', '"' + Shared + '" /inheritance:r /grant *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F "' + Names[I] + '":(OI)(CI)M', 'Locking ' + Shared);
+    Run('{sys}\icacls.exe', '"' + Shared + '" /inheritance:r /grant:r *S-1-5-18:(OI)(CI)F *S-1-5-32-544:(OI)(CI)F "' + Names[I] + '":(OI)(CI)RX', 'Locking ' + Shared);
     if not FileExists(Shared + '\extra_time.txt') then SaveStringToFile(Shared + '\extra_time.txt', '', False);
+    Run('{sys}\icacls.exe', '"' + Shared + '\extra_time.txt" /grant:r "' + Names[I] + '":W', 'Opening the redeem file in ' + Shared);
     RegisterTask(WidgetTask(Names[I]), 9, Names[I], 3, 0, ExpandConstant('{#PythonDir}\pythonw.exe'),
       ExpandConstant('"{app}\run_latest.py" remaining_time_widget.py "') + Shared + '\remaining_time.txt"', ExpandConstant('{app}'));
   end;
