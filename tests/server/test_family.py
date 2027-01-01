@@ -21,7 +21,6 @@ def test_the_page_names_the_family_that_would_go(anna_logged_in):
     assert "Remove family from server" in page
     popup = " ".join(page.split("<dialog")[1].split())
     assert "The family <strong>anna</strong>, with all its parents and children, will be gone" in popup
-    assert 'getElementById("remove-family").showModal()' not in page  # the popup waits for the button
 
 
 def test_the_right_password_removes_every_trace_and_logs_out(anna_logged_in):
@@ -39,14 +38,15 @@ def test_the_right_password_removes_every_trace_and_logs_out(anna_logged_in):
     assert login.status_code == 401
 
 
-def test_a_wrong_password_removes_nothing_and_says_so(anna_logged_in):
+def test_a_wrong_password_removes_nothing_and_logs_out(anna_logged_in):
     anna_logged_in.post("/children", data={"name": "Tom"})
     answer = anna_logged_in.post("/family/delete", data={"password": "wrong horse"})
-    assert answer.url.path == "/parent"  # back on the page, still logged in
-    assert "That is not your password" in answer.text
-    assert 'getElementById("remove-family").showModal()' in answer.text  # the popup is open again
+    assert answer.url.path == "/login" and dict(answer.url.params)["next"] == "/parent"
+    assert "That was not your password, so you are logged out" in answer.text
+    assert rows("sessions") == 0
+    # the right password straight after it is nobody's: the next try is a login
+    assert anna_logged_in.post("/family/delete", data={"password": "correct horse"}).url.path == "/login"
     assert rows("families") == rows("parents") == rows("children") == 1
-    assert anna_logged_in.get("/parent").status_code == 200  # still logged in
 
 
 def test_the_other_families_stay(anna_logged_in, client):
