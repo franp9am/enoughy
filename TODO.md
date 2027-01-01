@@ -2,8 +2,15 @@
 
 ## Next
 
-* monitor and installer: close Safe Mode, where the scheduled task does not run,
-  by `reagentc /disable` at each start, restored by the uninstall.
+* monitor and installer: fix time zone changes by the child, either by taking
+  away the right to change it, or by reading the time zone once and using it forever.
+* monitor and server: if the reports show downloads from GitHub failing, the
+  updater fetches the release from enoughy.com by Python, as the sync does, and
+  no longer from GitHub: one path for both modes. Same host, root certificate
+  and program as the sync, which works wherever a child shows up; the signature
+  keeps it safe. The server fetches each release from GitHub and checks its
+  signature before serving it. The manual's sentence on updates in offline mode
+  changes with it, and there the root certificate is not proven by a sync.
 * monitor: drop the rule that the window is at least an hour, in
   `is_hours_window`; the page's own check, night after day, is enough. Until
   the release a shorter window comes back refused.
@@ -16,13 +23,9 @@
   parent's page.
 * installer: on a machine with several children, the uninstall asks whether to
   take off one child or everything. Today it always removes everything.
-* installer and server: with a server, the time limits are set only on the page
-  (default 2 hours, no night), and offline the installer asks for 24-hour times.
 * server: add instructions for several children on one computer to /install.
 * server and installer: a setup code works only once, and a reused one is refused
   with "get a new code on your page".
-* monitor and installer: fix time zone changes by the child, either by taking
-  away the right to change it, or by reading the time zone once and using it forever.
 
 ## Linux
 
@@ -34,13 +37,10 @@
 
 ## Later
 
-* monitor and server: if the reports show downloads from GitHub failing, the
-  updater fetches the release from enoughy.com by Python, as the sync does, and
-  no longer from GitHub: one path for both modes. Same host, root certificate
-  and program as the sync, which works wherever a child shows up; the signature
-  keeps it safe. The server fetches each release from GitHub and checks its
-  signature before serving it. The manual's sentence on updates in offline mode
-  changes with it, and there the root certificate is not proven by a sync.
+* monitor and installer: close Safe Mode, where the scheduled task does not run,
+  by `reagentc /disable` at each start, restored by the uninstall.
+* installer and server: with a server, the time limits are set only on the page
+  (default 2 hours, no night), and offline the installer asks for 24-hour times.
 * monitor: if the reports show the update failing after the download, the zip
   and what was unpacked are kept and the next run checks the zip's signature,
   compares the unpacked files with it and renames again, a few times before it
